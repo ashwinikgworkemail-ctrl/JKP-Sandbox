@@ -20,13 +20,13 @@
  *   the SAP Sales Order number lands on the booking    unit Sold + Collect Documents for SPA (Advisor)    SW 17-18
  *   Collect Documents for SPA completed                stage -> SPA Creation                              SW 20
  *   stage -> SPA Creation                              Verify & Approve SPA Documents   (CS Member)       SW 20
- *   Verify completed, Approved                         Generate SPA + Escrow Document   (Legal)           SW 22
+ *   Verify completed, Approved                         Generate SPA Document            (Legal)           SW 22
  *                                                      + the random compliance sample: a Selected booking
  *                                                      gets Compliance Check - SPA Documents (Head of
  *                                                      Compliance), in parallel (ComplianceSampling)      SW 21
  *   Compliance Check completed                         Passed / Failed on the booking, CS + Sales told    SW 21.5
  *   Verify completed, Rejected                         Collect Documents for SPA again, with the reason   SW 20.5
- *   Generate SPA + Escrow Document completed           Email for 1st Tranche Payment Balance Payment
+ *   Generate SPA Document completed                    Email for 1st Tranche Payment Balance Payment
  *                                                      (Sales Advisor, balance worked out)                SW 24
  *   that email task completed                          Follow-up Payment & Generate Receipt (Advisor)     SW 25
  *   a receipt on a booking at SPA Creation / Signing   Payment Confirmation             (Finance)         SW 25
@@ -55,8 +55,8 @@
  *   - SW 07 Negotiation: set when the cost sheet is sent, and that send is SW 06 (build step 6).
  *   - SW 16 completion -> SAP Customer/SO push: build step 7.
  *   - SW 18-19 document checklist, SW 22 parcel-number fallback, SW 27 AML gate: build step 5.
- *   - SW 28 signed-file check: waits for the signedSpaEscrow upload (bug 7, deferred with the
- *     SharePoint document structure).
+ *   - SW 28 signed escrow document and Escrow Signed Date: not asked for. The client confirmed there is
+ *     one agreement, the SPA; the escrow account itself (SW 10) is unchanged.
  *
  * Without sharing for the same reason as the Case lanes: the lane is worked by Sales, Finance, CS
  * and Legal in turn, and a step that silently does nothing because the person closing a task
@@ -88,7 +88,7 @@ public without sharing class OpportunitySalesFlow {
     public static final String TASK_DEPOSIT_CONF  = 'Deposit Payment Confirmation';
     public static final String TASK_COLLECT_DOCS  = 'Collect Documents for SPA';
     public static final String TASK_VERIFY_DOCS   = 'Verify & Approve SPA Documents';
-    public static final String TASK_LEGAL_SPA     = 'Generate SPA + Escrow Document';
+    public static final String TASK_LEGAL_SPA     = 'Generate SPA Document';
     public static final String TASK_TRANCHE_EMAIL = 'Email for 1st Tranche Payment Balance Payment';
     public static final String TASK_FOLLOW_UP     = 'Follow-up Payment & Generate Receipt';
     /** What Follow-up Payment waits for. The Next Action screen records the receipt itself when it sees this. */
@@ -131,7 +131,7 @@ public without sharing class OpportunitySalesFlow {
     private static final List<String> ROLE_FINANCE = new List<String>{
         'Senior_Accountant_Financial_Accounting', 'Accounts_Executive', 'Manager_Financial_Accounting'
     };
-    private static final List<String> ROLE_CS = new List<String>{
+    public static final List<String> ROLE_CS = new List<String>{
         'Executive_Customer_Service', 'Manager_Customer_Service'
     };
     private static final List<String> ROLE_LEGAL      = new List<String>{ 'Head_Legal' };
@@ -244,8 +244,7 @@ public without sharing class OpportunitySalesFlow {
             }
             if (stageMoved && now.StageName == STAGE_SPA_SIGNING) {
                 toRaise.add(new Raise(now.Id, TASK_SIGN_UPLOAD,
-                    'Upload the signed SPA (and the signed escrow document where an escrow account is '
-                        + 'mapped) and record the signed dates (SW 28).'));
+                    'Upload the signed SPA and record the SPA Signed Date (SW 28).'));
             }
             if (String.isBlank(before.SAP_Sales_Order_No__c) && String.isNotBlank(now.SAP_Sales_Order_No__c)) {
                 sold.add(now.Id);
@@ -367,12 +366,15 @@ public without sharing class OpportunitySalesFlow {
 
     /** SAP document types that are a customer's payment: Customer Receipt, and the escrow customer document. */
     public static final Set<String> SAP_PAYMENT_TYPES = new Set<String>{ 'DZ', 'DA' };
+    /** The transaction type of a payment towards the apartment itself: the only one that pays the installments. */
+    public static final String SAP_DEPOSIT = 'DEPOSIT';
 
     /**
      * SW 26.1: Schedule SPA Signing is raised once BOTH have happened, in either order - Finance has confirmed
      * the 1st tranche receipt (a completed Payment Confirmation) and SAP has sent a payment line for the
-     * booking since that receipt was recorded. Invoices, tranche calls and late interest lines do not count,
-     * nor does the deposit's SAP line from before. An unconfirmed receipt does not release it (SW 25.6).
+     * booking since that receipt was recorded. Only a DEPOSIT payment (DZ or DA) counts: invoices, tranche calls and
+     * payments of late interest, customization, utility, ACT, insurance or facility booking do not, nor does the
+     * deposit's SAP line from before. An unconfirmed receipt does not release it (SW 25.6).
      */
     public static void raiseSigningWhenReady(Set<Id> oppIds) {
         if (oppIds == null || oppIds.isEmpty()) {
@@ -395,7 +397,7 @@ public without sharing class OpportunitySalesFlow {
         for (SAP_Receipt__c line : [
             SELECT Opportunity__c, CreatedDate FROM SAP_Receipt__c
             WHERE Opportunity__c IN :confirmedSince.keySet() AND Reversed__c != true
-              AND Document_Type__c IN :SAP_PAYMENT_TYPES
+              AND Document_Type__c IN :SAP_PAYMENT_TYPES AND Transaction_type__c = :SAP_DEPOSIT
             WITH SYSTEM_MODE
         ]) {
             if (line.CreatedDate >= confirmedSince.get(line.Opportunity__c)) {
@@ -461,7 +463,7 @@ public without sharing class OpportunitySalesFlow {
         }
 
         Map<Id, Opportunity> opps = new Map<Id, Opportunity>([
-            SELECT Id, Bank_Detail__c, SPA_Signed_Date__c, Escrow_Signed_Date__c, Project__c,
+            SELECT Id, Bank_Detail__c, SPA_Signed_Date__c, Project__c,
                    Project__r.Deposit_Collection_Threshold__c, Offer_Letter_Issued_Date__c,
                    Number_Of_Extension__c
             FROM Opportunity WHERE Id IN :oppIds WITH SYSTEM_MODE
@@ -493,6 +495,13 @@ public without sharing class OpportunitySalesFlow {
                 docsToCheck.add(t.WhatId);
             }
         }
+        Set<Id> signingToCheck = new Set<Id>();
+        for (Task t : tasks) {
+            if (isOurs(t) && t.Subject == TASK_SIGN_UPLOAD) {
+                signingToCheck.add(t.WhatId);
+            }
+        }
+        Set<Id> withSignedSpa = signedSpaFiles(signingToCheck).keySet();
         Map<Id, List<String>> docsMissing = docsToCheck.isEmpty()
             ? new Map<Id, List<String>>() : SpaDocumentChecklist.missing(docsToCheck);
 
@@ -572,12 +581,8 @@ public without sharing class OpportunitySalesFlow {
                 } else if (opp.SPA_Signed_Date__c > Date.today()) {
                     gaps.add('the SPA Signed Date cannot be in the future (SW 28.6)');
                 }
-                if (withEscrow.contains(opp.Id)) {
-                    if (opp.Escrow_Signed_Date__c == null) {
-                        gaps.add('enter the Escrow Signed Date - this booking has an escrow account (SW 28.5)');
-                    } else if (opp.Escrow_Signed_Date__c > Date.today()) {
-                        gaps.add('the Escrow Signed Date cannot be in the future (SW 28.6)');
-                    }
+                if (!withSignedSpa.contains(opp.Id)) {
+                    gaps.add('upload the signed SPA (SW 28.5)');
                 }
             }
             if (!gaps.isEmpty()) {
@@ -664,8 +669,8 @@ public without sharing class OpportunitySalesFlow {
                 } else if (t.Decision__c == DECISION_APPROVED) {
                     complianceToTell.add(t.WhatId);
                     toRaise.add(new Raise(t.WhatId, TASK_LEGAL_SPA,
-                        'Customer Service has approved the SPA documents. Generate the SPA and the '
-                            + 'escrow document (SW 22).'));
+                        'Customer Service has approved the SPA documents. Generate the '
+                            + 'SPA (SW 22).'));
                 }
             } else if (t.Subject == TASK_COMPLIANCE) {
                 complianceChecked.add(t);
@@ -840,7 +845,7 @@ public without sharing class OpportunitySalesFlow {
         Map<Id, Decimal> firstTranche = new Map<Id, Decimal>();
         for (Payment_Schedule__c row : [
             SELECT Opportunity__c, Total_Amount_Inclusive_Of_Tax__c FROM Payment_Schedule__c
-            WHERE Opportunity__c IN :oppIds
+            WHERE Opportunity__c IN :oppIds AND Schedule_Type__c != 'Customization'
             WITH SYSTEM_MODE
             ORDER BY Opportunity__c, Installment_Sequence__c ASC NULLS LAST, CreatedDate ASC
         ]) {
@@ -1083,7 +1088,28 @@ public without sharing class OpportunitySalesFlow {
         return t.Status == 'Completed';
     }
 
-    /** Bookings with an active escrow account mapped: the escrow date and document then apply. */
+    /** The folder of a booking the signed SPA is kept in, and the name its file is given (SW 28). */
+    public static final String SIGNED_SPA_FOLDER = 'Property Documents';
+    public static final String SIGNED_SPA_NAME = 'Signed SPA';
+
+    /** The latest signed SPA in each booking's Property Documents, by booking. */
+    public static Map<Id, String> signedSpaFiles(Set<Id> oppIds) {
+        Map<Id, String> files = new Map<Id, String>();
+        if (oppIds.isEmpty()) {
+            return files;
+        }
+        for (Sub_Document__c file : [
+            SELECT Name, Document__r.Opportunity__c FROM Sub_Document__c
+            WHERE Document__r.Opportunity__c IN :oppIds AND Document__r.Name = :SIGNED_SPA_FOLDER
+              AND Name LIKE :(SIGNED_SPA_NAME + '%')
+            WITH SYSTEM_MODE ORDER BY CreatedDate
+        ]) {
+            files.put(file.Document__r.Opportunity__c, file.Name);
+        }
+        return files;
+    }
+
+    /** Bookings with an active escrow account mapped: it is the collection account. */
     public static Set<Id> oppsWithActiveEscrow(Set<Id> oppIds) {
         Set<Id> result = new Set<Id>();
         for (Escrow_Account__c e : [

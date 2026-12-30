@@ -1,13 +1,15 @@
 /**
- * The discount on a cost sheet (BRD SW 03 - SW 05). A cost sheet carries at most ONE discount:
+ * The discount on a cost sheet (BRD SW 03 - SW 05). A cost sheet carries at most ONE discount, and the advisor picks its type:
  *
  *   Special  - a project Special Discount the Financial Controller has approved, active today and tagged to the
  *              unit (Special_Discount__c + Special_Discount_Unit__c). It was approved up front, so the cost sheet
- *              needs no approval of its own. When the unit has one, no On Spot discount can be entered.
- *   On Spot  - a discount the advisor enters when the unit has no Special Discount. It is approved level by level
+ *              needs no approval of its own.
+ *   On Spot  - a discount the advisor enters, also when the unit has a Special Discount. It is approved level by level
  *              through the project's active, approved Discount Master: the slab the amount falls into decides how
  *              many levels it needs (slab 1 = level 1 only, slab 3 = levels 1, 2 and 3) and each slab's role names
  *              the approver at that level (Project_Roles__c). Level 2 hears of it only after level 1 approves.
+ *              Saving the cost sheet submits it once to the standard approval process On_Spot_Discount_Approval, which
+ *              has a step per level, so Approval History shows every level.
  *
  * Outcomes (SW 05): L1 rejection ends the request. L2 / L3 cannot reject without entering the discount they do
  * approve (the counter-amount); it replaces the discount, the sheet is re-priced and the amount re-enters the
@@ -29,11 +31,10 @@ public without sharing class CostSheetDiscount {
     public static final String SLASH_PRICE = 'Slash price';
     public static final String MASTER_APPROVED = 'Approved';
 
-    // One approval process per level; each routes to Next_Approver__c and writes its own status field.
+    // The standard approval process: step N runs while Approval_Level__c is N, goes to Next_Approver__c and writes the
+    // status field of its level.
     @TestVisible
-    private static final List<String> LEVEL_PROCESSES = new List<String>{
-        'Senior_Manager_Sales_Approval', 'Chief_Commercial_Approval', 'Sector_Head_GMC_Approval'
-    };
+    private static final String APPROVAL_PROCESS = 'On_Spot_Discount_Approval';
     @TestVisible
     private static final List<String> LEVEL_STATUS_FIELDS = new List<String>{
         'Senior_Manager_Sales_Approval_Status__c', 'Chief_Commercial_Approval_Status__c', 'Sector_Head_GMC_Approval_Status__c'
@@ -210,36 +211,39 @@ public without sharing class CostSheetDiscount {
         }
         List<Slab> route = activeSlabs(cs.Opportunity__r.Project__c);
         Integer levels = levelsFor(route, amount);
+        if (levels > LEVEL_STATUS_FIELDS.size()) {
+            throw new DiscountException('Discount approval goes up to ' + LEVEL_STATUS_FIELDS.size() + ' levels; this discount needs ' + levels + '.');
+        }
         // Each level's approver must exist before anything is submitted, so a request never stalls half-way
+        Map<String, Id> holders = roleHolders(new Set<Id>{ cs.Opportunity__r.Project__c }).get(cs.Opportunity__r.Project__c);
         for (Integer level = 1; level <= levels; level++) {
-            approverFor(cs.Opportunity__r.Project__c, route[level - 1].role);
+            approverFor(holders, route[level - 1].role);
         }
         cs.Approval_Route__c = JSON.serialize(route);
         cs.Required_Approval_Levels__c = levels;
         cs.Requested_Discount_Amount__c = amount;
         cs.Highest_Approver__c = route[levels - 1].role;
-        submitLevel(cs, route, 1);
+        submitFrom(cs, route, 1);
         return true;
     }
 
-    private static void submitLevel(Cost_Sheet__c cs, List<Slab> route, Integer level) {
-        if (level < 1 || level > LEVEL_PROCESSES.size()) {
-            throw new DiscountException('Discount approval goes up to ' + LEVEL_PROCESSES.size() + ' levels; level ' + level + ' is not set up.');
-        }
-        Id approver = approverFor(cs.Opportunity__r.Project__c, route[level - 1].role);
-        cs.Next_Approver__c = approver;
-        cs.Approval_Level__c = level;
-        cs.Approval_Pending_Since__c = System.now();
+    /** Submits the sheet to its approval process at this level; the process takes it through the levels after it. */
+    private static void submitFrom(Cost_Sheet__c cs, List<Slab> route, Integer level) {
+        Id projectId = cs.Opportunity__r.Project__c;
+        placeAt(cs, level, approverFor(roleHolders(new Set<Id>{ projectId }).get(projectId), route[level - 1].role));
         cs.Discount_Approval_Status__c = STATUS_PENDING;
-        cs.put(LEVEL_STATUS_FIELDS[level - 1], LEVEL_PENDING);
         update cs;
 
+        List<String> levels = new List<String>();
+        for (Integer i = level; i <= (Integer) cs.Required_Approval_Levels__c; i++) {
+            levels.add('level ' + i + ' ' + route[i - 1].role);
+        }
         Approval.ProcessSubmitRequest request = new Approval.ProcessSubmitRequest();
         request.setObjectId(cs.Id);
-        request.setProcessDefinitionNameOrId(LEVEL_PROCESSES[level - 1]);
-        request.setNextApproverIds(new List<Id>{ approver });
-        request.setComments('Discount ' + money(cs.Discount_Amount__c) + ' - level ' + level + ' of '
-            + (Integer) cs.Required_Approval_Levels__c + ' (' + route[level - 1].role + ')');
+        request.setProcessDefinitionNameOrId(APPROVAL_PROCESS);
+        // Always in the owner's name: a counter-amount is sent on while the approver who entered it is the running user
+        request.setSubmitterId(cs.OwnerId);
+        request.setComments('Discount ' + money(cs.Discount_Amount__c) + ' - ' + String.join(levels, ', '));
         Approval.ProcessResult result = Approval.process(request);
         if (!result.isSuccess()) {
             List<String> errors = new List<String>();
@@ -250,19 +254,41 @@ public without sharing class CostSheetDiscount {
         }
     }
 
-    private static Id approverFor(Id projectId, String role) {
+    /** Where the request stands. The approval process reads the level and the approver to open the right step. */
+    private static void placeAt(Cost_Sheet__c cs, Integer level, Id approver) {
+        cs.Approval_Level__c = level;
+        cs.Next_Approver__c = approver;
+        cs.Approval_Pending_Since__c = System.now();
+        cs.put(LEVEL_STATUS_FIELDS[level - 1], LEVEL_PENDING);
+    }
+
+    /** Per project, the active user holding each role (Project_Roles__c); role names in lower case. */
+    private static Map<Id, Map<String, Id>> roleHolders(Set<Id> projectIds) {
+        Map<Id, Map<String, Id>> holders = new Map<Id, Map<String, Id>>();
+        for (Project_Roles__c pr : [
+            SELECT Project__c, Roles__c, User__c FROM Project_Roles__c
+            WHERE Project__c IN :projectIds AND Roles__c != null AND User__c != null AND User__r.IsActive = true
+        ]) {
+            if (!holders.containsKey(pr.Project__c)) {
+                holders.put(pr.Project__c, new Map<String, Id>());
+            }
+            String role = pr.Roles__c.trim().toLowerCase();
+            if (!holders.get(pr.Project__c).containsKey(role)) {
+                holders.get(pr.Project__c).put(role, pr.User__c);
+            }
+        }
+        return holders;
+    }
+
+    private static Id approverFor(Map<String, Id> holders, String role) {
         if (String.isBlank(role)) {
             throw new DiscountException('A Discount Master slab has no approver role.');
         }
-        for (Project_Roles__c pr : [
-            SELECT Roles__c, User__c FROM Project_Roles__c
-            WHERE Project__c = :projectId AND User__c != null AND User__r.IsActive = true
-        ]) {
-            if (pr.Roles__c != null && pr.Roles__c.trim().equalsIgnoreCase(role.trim())) {
-                return pr.User__c;
-            }
+        Id approver = holders == null ? null : holders.get(role.trim().toLowerCase());
+        if (approver == null) {
+            throw new DiscountException('No user holds the project role "' + role + '" on this project, so the discount cannot be routed.');
         }
-        throw new DiscountException('No user holds the project role "' + role + '" on this project, so the discount cannot be routed.');
+        return approver;
     }
 
     // ---------------------------------------------------------------- approver decisions
@@ -354,10 +380,12 @@ public without sharing class CostSheetDiscount {
     // ---------------------------------------------------------------- trigger
 
     /**
-     * Before update: a level's status moving to Approved or Rejected (the approval process's field update).
+     * Before update: a level's status moving to Approved or Rejected (the approval process's field update). An approval
+     * that needs more levels moves the sheet on, so the process opens its next step for the next approver.
      * L2 / L3 rejection without a counter-amount is refused here, so the standard Reject cannot bypass it.
      */
     public static void beforeUpdate(List<Cost_Sheet__c> records, Map<Id, Cost_Sheet__c> oldMap) {
+        Map<Id, Integer> nextLevel = new Map<Id, Integer>();
         for (Cost_Sheet__c cs : records) {
             Cost_Sheet__c old = oldMap.get(cs.Id);
             for (Integer i = 0; i < LEVEL_STATUS_FIELDS.size(); i++) {
@@ -381,14 +409,39 @@ public without sharing class CostSheetDiscount {
                 } else if (now == LEVEL_APPROVED && level >= required) {
                     cs.Discount_Approval_Status__c = STATUS_APPROVED;
                     cs.Approval_Pending_Since__c = null;
+                } else if (now == LEVEL_APPROVED) {
+                    nextLevel.put(cs.Id, level + 1);
                 }
+            }
+        }
+        if (!nextLevel.isEmpty()) {
+            moveOn(records, nextLevel);
+        }
+    }
+
+    /** Places these sheets at their next level, with the approver the Discount Master route names there. */
+    private static void moveOn(List<Cost_Sheet__c> records, Map<Id, Integer> nextLevel) {
+        Map<Id, Id> projects = new Map<Id, Id>();
+        for (Cost_Sheet__c cs : [SELECT Id, Opportunity__r.Project__c FROM Cost_Sheet__c WHERE Id IN :nextLevel.keySet()]) {
+            projects.put(cs.Id, cs.Opportunity__r.Project__c);
+        }
+        Map<Id, Map<String, Id>> holders = roleHolders(new Set<Id>(projects.values()));
+        for (Cost_Sheet__c cs : records) {
+            Integer level = nextLevel.get(cs.Id);
+            if (level == null) {
+                continue;
+            }
+            Id projectId = projects.get(cs.Id);
+            try {
+                placeAt(cs, level, approverFor(holders.get(projectId), routeOf(cs.Approval_Route__c, projectId)[level - 1].role));
+            } catch (DiscountException e) {
+                cs.addError(e.getMessage());
             }
         }
     }
 
-    /** After update: the next level, or the counter-amount re-check, runs in a queueable (a new approval cannot start here). */
+    /** After update: tells the advisor. The counter-amount re-check runs in a queueable (a new request cannot start here). */
     public static void afterUpdate(List<Cost_Sheet__c> records, Map<Id, Cost_Sheet__c> oldMap) {
-        Map<Id, Integer> nextLevel = new Map<Id, Integer>();
         Set<Id> countered = new Set<Id>();
         for (Cost_Sheet__c cs : records) {
             Cost_Sheet__c old = oldMap.get(cs.Id);
@@ -401,7 +454,6 @@ public without sharing class CostSheetDiscount {
                 Integer level = i + 1;
                 Integer required = cs.Required_Approval_Levels__c == null ? 1 : (Integer) cs.Required_Approval_Levels__c;
                 if (now == LEVEL_APPROVED && level < required) {
-                    nextLevel.put(cs.Id, level + 1);
                     notifyAdvisor(cs, 'Discount approved at level ' + level, 'Level ' + level + ' approved the discount of '
                         + money(cs.Discount_Amount__c) + ' on ' + cs.Name + '. It now goes to level ' + (level + 1) + '.');
                 } else if (now == LEVEL_APPROVED) {
@@ -415,21 +467,12 @@ public without sharing class CostSheetDiscount {
                 }
             }
         }
-        if (!nextLevel.isEmpty() || !countered.isEmpty()) {
-            System.enqueueJob(new CostSheetApprovalQueueable(nextLevel, countered));
+        if (!countered.isEmpty()) {
+            System.enqueueJob(new CostSheetApprovalQueueable(countered));
         }
     }
 
     // ---------------------------------------------------------------- queueable work
-
-    /** Sends the request to the next level (the previous one approved). */
-    public static void submitNext(Id costSheetId, Integer level) {
-        Cost_Sheet__c cs = load(costSheetId);
-        if (cs.Discount_Approval_Status__c != STATUS_PENDING) {
-            return;
-        }
-        submitLevel(cs, routeOf(cs), level);
-    }
 
     /**
      * An L2 / L3 approver rejected with a counter-amount: it becomes the discount, the sheet is re-priced, and
@@ -443,7 +486,7 @@ public without sharing class CostSheetDiscount {
             return;
         }
         reprice(cs, counter);
-        List<Slab> route = routeOf(cs);
+        List<Slab> route = routeOf(cs.Approval_Route__c, cs.Opportunity__r.Project__c);
         Integer needed = counter <= 0 ? 0 : levelsFor(route, counter);
         if (needed <= level) {
             cs.Discount_Approval_Status__c = counter <= 0 ? STATUS_NOT_REQUIRED : STATUS_APPROVED;
@@ -460,7 +503,7 @@ public without sharing class CostSheetDiscount {
         }
         // The countering level stands behind the revised amount; the next level decides on it
         cs.Required_Approval_Levels__c = needed;
-        submitLevel(cs, route, level + 1);
+        submitFrom(cs, route, level + 1);
         notifyAdvisor(cs, 'Discount revised to ' + money(counter),
             'Level ' + level + ' revised the discount on ' + cs.Name + ' to ' + money(counter) + '. It now goes to level '
             + (level + 1) + ' for approval.');
@@ -494,7 +537,7 @@ public without sharing class CostSheetDiscount {
         cs.Discount_Percent__c = unitNet > 0 ? (discount / unitNet * 100).setScale(2, RoundingMode.HALF_UP) : 0;
         update cs;
         delete [SELECT Id FROM Cost_Sheet_Payment_Schedule__c WHERE Cost_Sheet__c = :cs.Id];
-        CostSheetGenerationController.createPaymentSchedule(cs.Id);
+        CostSheetGenerationController.buildPaymentSchedule(cs.Id);
     }
 
     // ---------------------------------------------------------------- reminders and notices
@@ -533,11 +576,12 @@ public without sharing class CostSheetDiscount {
 
     // ---------------------------------------------------------------- helpers
 
-    private static List<Slab> routeOf(Cost_Sheet__c cs) {
-        if (String.isBlank(cs.Approval_Route__c)) {
-            return activeSlabs(cs.Opportunity__r.Project__c);
+    /** The slabs a sheet was routed on; those in force today for a sheet without them. */
+    private static List<Slab> routeOf(String savedRoute, Id projectId) {
+        if (String.isBlank(savedRoute)) {
+            return activeSlabs(projectId);
         }
-        return (List<Slab>) JSON.deserialize(cs.Approval_Route__c, List<Slab>.class);
+        return (List<Slab>) JSON.deserialize(savedRoute, List<Slab>.class);
     }
 
     private static Cost_Sheet__c load(Id costSheetId) {

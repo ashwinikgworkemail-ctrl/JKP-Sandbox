@@ -6,7 +6,7 @@ private class TaskTriggerHandlerTest {
 
     @TestSetup
     static void setupData() {
-        // CS Member only accepts an Executive Customer Service user (lookup filter).
+        // The booking's CS member.
         User cs = new User(
             ProfileId = [SELECT Id FROM Profile WHERE Name = 'System Administrator' LIMIT 1].Id,
             UserRoleId = [SELECT Id FROM UserRole WHERE DeveloperName = 'Executive_Customer_Service' LIMIT 1].Id,
@@ -53,6 +53,24 @@ private class TaskTriggerHandlerTest {
         List<Task> deeds = [SELECT OwnerId FROM Task WHERE WhatId = :opp.Id AND Subject = 'Sales Deed & Registration'];
         System.assertEquals(1, deeds.size());
         System.assertEquals(csId(), deeds[0].OwnerId, 'Raised to the CS Member');
+    }
+
+    @isTest
+    static void aBookingWithoutACsMemberStillGetsItsReminder() {
+        Opportunity opp = getOpp();
+        update new Opportunity(Id = opp.Id, CS_Member__c = null);
+        Task clearance = new Task(Subject = 'Payment Clearance', WhatId = opp.Id, Status = 'Not Started');
+        insert clearance;
+        Test.startTest();
+        clearance.Status = 'Completed';
+        update clearance;
+        Test.stopTest();
+        Task deed = [SELECT Status, OwnerId FROM Task WHERE WhatId = :opp.Id AND Subject = 'Sales Deed & Registration'];
+        String ownerRole = [SELECT UserRole.DeveloperName FROM User WHERE Id = :deed.OwnerId].UserRole?.DeveloperName;
+        Assert.isTrue(OpportunitySalesFlow.ROLE_CS.contains(ownerRole), 'Raised to Customer Service, not to: ' + ownerRole);
+        deed.Status = 'Completed';
+        update deed;
+        Assert.areEqual('Completed', [SELECT Status FROM Task WHERE Id = :deed.Id].Status, 'Completed by hand');
     }
 
     @isTest

@@ -8,6 +8,7 @@ import finalise from '@salesforce/apex/FinaliseCostSheetController.finalise';
 import checkStandardPaymentScheme from '@salesforce/apex/FinaliseCostSheetController.checkStandardPaymentScheme';
 import getCostSheetPreview from '@salesforce/apex/FinaliseCostSheetController.getCostSheetPreview';
 import generatePaymentSchedulePreview from '@salesforce/apex/FinaliseCostSheetController.generatePaymentSchedulePreview';
+import getCustomizations from '@salesforce/apex/FinaliseCostSheetController.getCustomizations';
 import { formatNumber } from 'c/commissionUtils';
 
 // Amounts on screen: 4050000 -> '4,050,000.00'. Display only; the totals add up the raw numbers.
@@ -20,6 +21,7 @@ export default class FinaliseCostSheet extends LightningElement {
     @track error;
     selectedCostSheetId = null;
     @track paymentSchedules = [];
+    customizations = [];
     @track showButton = false;
     @track payment = false;
     @track firstScreen = true;
@@ -287,9 +289,19 @@ export default class FinaliseCostSheet extends LightningElement {
     
         Promise.all([
             getCostSheetPreview({ costSheetId: this.selectedCostSheetId }),
-            generatePaymentSchedulePreview({ costSheetId: this.selectedCostSheetId })
+            generatePaymentSchedulePreview({ costSheetId: this.selectedCostSheetId }),
+            getCustomizations({ costSheetId: this.selectedCostSheetId })
         ])
-        .then(([previewResult, schedulePreview]) => {
+        .then(([previewResult, schedulePreview, customizations]) => {
+            this.customizations = (customizations || []).map((c) => ({
+                id: c.Id,
+                name: c.Name,
+                amount: money(c.Amount__c),
+                tax: money(c.Tax_Amount__c),
+                total: money(c.Total_Amount__c),
+                agreedDate: c.Agreed_Date__c,
+                lateInterest: c.Apply_Late_Interest__c ? 'Yes' : 'No'
+            }));
             this.costPricingAsstnList = previewResult.costPricingAsstnList || [];
             this.paymentSchedules = schedulePreview || [];
     
@@ -332,6 +344,9 @@ export default class FinaliseCostSheet extends LightningElement {
         .finally(() => {
             this.isDisabledNext = false;
         });
+    }
+    get hasCustomizations() {
+        return this.customizations.length > 0;
     }
     resetTotals() {
         this.installment = 0;

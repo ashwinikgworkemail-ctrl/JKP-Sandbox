@@ -19,7 +19,8 @@ export default class LeadDisposition extends LightningElement {
     subject = '';
     description = '';
     disposition = '';
-    callDateTime = this.minDateTime;
+    // lightning-input type=datetime takes a full ISO date-time with its zone
+    callDateTime = new Date().toISOString();
     followUpDateTime = null;
     lossReason;
     otherLossReason;
@@ -84,9 +85,9 @@ export default class LeadDisposition extends LightningElement {
 
     /* GETTERS */
     get minDateTime() {
-        const now = new Date();
-        const offset = now.getTimezoneOffset() * 60000;
-        return new Date(now.getTime() - offset).toISOString().slice(0, 16);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        return today.toISOString();
     }
     get isFollowUpRequired() {
         return this.disposition === 'In Discussion' ;
@@ -147,6 +148,7 @@ export default class LeadDisposition extends LightningElement {
     //     this.showForm = true;
     // }
         async handleAddDisposition() {
+        this.callDateTime = new Date().toISOString();
         this.showForm = true;
 
         try {
@@ -209,6 +211,12 @@ export default class LeadDisposition extends LightningElement {
             event.target.reportValidity();
             this.callDateTime = '';
             event.target.value = '';
+            return;
+        }
+        if (selectedDate > new Date()) {
+            event.target.setCustomValidity('Call Date Time cannot be in the future.');
+            event.target.reportValidity();
+            this.callDateTime = '';
             return;
         }
 
@@ -380,7 +388,7 @@ export default class LeadDisposition extends LightningElement {
         this.subject = '';
         this.description = '';
         this.disposition = '';
-        this.callDateTime = this.minDateTime;
+        this.callDateTime = new Date().toISOString();
         this.followUpDateTime = null;
 
         this.lossReason = null;

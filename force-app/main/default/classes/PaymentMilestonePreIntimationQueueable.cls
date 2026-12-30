@@ -23,7 +23,8 @@ public class PaymentMilestonePreIntimationQueueable implements Queueable {
                 Opportunity__r.Project__c,
                 Opportunity__r.Project__r.Name
             FROM Payment_Schedule__c
-            WHERE Pay_Date__c > :fifteenDaysFromToday
+            WHERE (Agreed_Date__c > :fifteenDaysFromToday
+                OR (Agreed_Date__c = null AND Milestone_Completion_Date__c > :fifteenDaysFromToday))
             AND Intimation_Sent__c = false
             ORDER BY Due_Date__c ASC
         ];

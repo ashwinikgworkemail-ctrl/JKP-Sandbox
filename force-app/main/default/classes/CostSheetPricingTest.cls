@@ -150,13 +150,10 @@ private class CostSheetPricingTest {
 
     @IsTest
     static void aSavedSheetHoldsTheOnSpotDiscountAsAdditionalDiscount() {
-        Discount_Master__c master = new Discount_Master__c(Project__c = opp().Project__c);
-        insert master;
-        insert new Discount_LineItem__c(Discount_Master__c = master.Id, Minimum__c = 1, Maximum__c = 1000000, Roles__c = 'Senior Manager Sales');
-        update new Discount_Master__c(Id = master.Id, Status__c = 'Approved', Active__c = true);
+        activeDiscountFlow();
 
         Id sheetId = CostSheetGenerationController.saveCostSheet(opp().Id, unit('PRC-101').Id, standardScheme().Id,
-            new List<Id>(), 450000, 1, null);
+            new List<Id>(), CostSheetDiscount.TYPE_ON_SPOT, 450000, 1, null, null);
 
         Assert.areEqual(CostSheetDiscount.TYPE_ON_SPOT, [SELECT Discount_Type__c FROM Cost_Sheet__c WHERE Id = :sheetId].Discount_Type__c);
         Pricing_Element__c line = ownDiscount(sheetId);
@@ -166,15 +163,10 @@ private class CostSheetPricingTest {
 
     @IsTest
     static void aSavedSheetHoldsTheSpecialDiscountAsDiscount() {
-        Special_Discount__c sd = new Special_Discount__c(Project__c = opp().Project__c, Discount_Type__c = 'Percentage',
-            Discount_Percentage__c = 10, Start_Date__c = TODAY, End_Date__c = TODAY.addDays(30));
-        insert sd;
-        insert new Special_Discount_Unit__c(Special_Discount__c = sd.Id, Unit__c = unit('PRC-101').Id);
-        update new Special_Discount__c(Id = sd.Id, Status__c = 'Pending Approval');
-        update new Special_Discount__c(Id = sd.Id, Status__c = 'Approved');
+        approvedSpecialDiscount();
 
         Id sheetId = CostSheetGenerationController.saveCostSheet(opp().Id, unit('PRC-101').Id, standardScheme().Id,
-            new List<Id>(), 0, 0, null);
+            new List<Id>(), CostSheetDiscount.TYPE_SPECIAL, 0, 0, null, null);
 
         Cost_Sheet__c sheet = [SELECT Discount_Type__c, Discount_Percent__c FROM Cost_Sheet__c WHERE Id = :sheetId];
         Assert.areEqual(CostSheetDiscount.TYPE_SPECIAL, sheet.Discount_Type__c);
@@ -182,6 +174,64 @@ private class CostSheetPricingTest {
         Pricing_Element__c line = ownDiscount(sheetId);
         Assert.areEqual('ZJPD', line.Condition_Type__c);
         Assert.areEqual(-4600000, line.Amount__c, '10% of the list price');
+    }
+
+    @IsTest
+    static void theAdvisorPicksTheDiscountTypeWhenTheUnitHasBoth() {
+        activeDiscountFlow();
+        approvedSpecialDiscount();
+
+        Id sheetId = CostSheetGenerationController.saveCostSheet(opp().Id, unit('PRC-101').Id, standardScheme().Id,
+            new List<Id>(), CostSheetDiscount.TYPE_ON_SPOT, 450000, 1, null, null);
+        Cost_Sheet__c onSpot = [SELECT Discount_Type__c, Discount_Amount__c, Special_Discount__c FROM Cost_Sheet__c WHERE Id = :sheetId];
+        Assert.areEqual(CostSheetDiscount.TYPE_ON_SPOT, onSpot.Discount_Type__c);
+        Assert.areEqual(450000, onSpot.Discount_Amount__c, 'the amount the advisor entered, not the Special Discount');
+        Assert.isNull(onSpot.Special_Discount__c);
+        Assert.areEqual('ZJPZ', ownDiscount(sheetId).Condition_Type__c, 'only one discount line');
+
+        Id withoutId = CostSheetGenerationController.saveCostSheet(opp().Id, unit('PRC-101').Id, standardScheme().Id,
+            new List<Id>(), null, 0, 0, 'No discount after all', null);
+        Cost_Sheet__c without = [SELECT Discount_Type__c, Discount_Amount__c, Discount_Approval_Status__c FROM Cost_Sheet__c WHERE Id = :withoutId];
+        Assert.isNull(without.Discount_Type__c, 'the Special Discount is not added when the advisor answers No');
+        Assert.areEqual(0, without.Discount_Amount__c);
+        Assert.areEqual(CostSheetDiscount.STATUS_NOT_REQUIRED, without.Discount_Approval_Status__c);
+    }
+
+    @IsTest
+    static void aDiscountThatCannotBeGivenIsRefused() {
+        assertDiscountRefused(CostSheetDiscount.TYPE_SPECIAL, 0, 'no approved Special Discount today');
+        assertDiscountRefused(CostSheetDiscount.TYPE_ON_SPOT, 450000, 'no approved, active discount flow');
+        assertDiscountRefused(null, 450000, 'Choose the type of discount');
+        activeDiscountFlow();
+        assertDiscountRefused(CostSheetDiscount.TYPE_ON_SPOT, 0, 'Enter the amount');
+    }
+
+    private static void assertDiscountRefused(String discountType, Decimal amount, String expected) {
+        try {
+            CostSheetGenerationController.saveCostSheet(opp().Id, unit('PRC-101').Id, standardScheme().Id,
+                new List<Id>(), discountType, amount, 0, null, null);
+            Assert.fail('The discount should be refused: ' + expected);
+        } catch (AuraHandledException e) {
+            Assert.isTrue(e.getMessage().contains(expected), e.getMessage());
+        }
+    }
+
+    /** The project can give On Spot discounts of up to 1,000,000. */
+    private static void activeDiscountFlow() {
+        Discount_Master__c master = new Discount_Master__c(Project__c = opp().Project__c);
+        insert master;
+        insert new Discount_LineItem__c(Discount_Master__c = master.Id, Minimum__c = 1, Maximum__c = 1000000, Roles__c = 'Senior Manager Sales');
+        update new Discount_Master__c(Id = master.Id, Status__c = 'Approved', Active__c = true);
+    }
+
+    /** Unit PRC-101 has an approved Special Discount of 10%. */
+    private static void approvedSpecialDiscount() {
+        Special_Discount__c sd = new Special_Discount__c(Project__c = opp().Project__c, Discount_Type__c = 'Percentage',
+            Discount_Percentage__c = 10, Start_Date__c = TODAY, End_Date__c = TODAY.addDays(30));
+        insert sd;
+        insert new Special_Discount_Unit__c(Special_Discount__c = sd.Id, Unit__c = unit('PRC-101').Id);
+        update new Special_Discount__c(Id = sd.Id, Status__c = 'Pending Approval');
+        update new Special_Discount__c(Id = sd.Id, Status__c = 'Approved');
     }
 
     private static Pricing_Element__c ownDiscount(Id sheetId) {
@@ -255,11 +305,115 @@ private class CostSheetPricingTest {
         Assert.areEqual(2, CostSheetGenerationController.getSchemeInstallments(schemeId).size());
     }
 
+    private static void assertPlanRefused(Map<String, Object> row, String expected) {
+        try {
+            CostSheetGenerationController.saveSpecialPlan(opp().Id, unit('PRC-101').Id, null, JSON.serialize(new List<Object>{ row }), null);
+            Assert.fail('The row should be refused: ' + expected);
+        } catch (AuraHandledException e) {
+            Assert.isTrue(e.getMessage().contains(expected), e.getMessage());
+        }
+    }
+
+    private static void assertCustomizationRefused(Map<String, Object> row, String expected) {
+        try {
+            CostSheetGenerationController.saveCostSheet(opp().Id, unit('PRC-101').Id, standardScheme().Id, null, null, 0, 0, null,
+                JSON.serialize(new List<Object>{ row }));
+            Assert.fail('The customization should be refused: ' + expected);
+        } catch (AuraHandledException e) {
+            Assert.isTrue(e.getMessage().contains(expected), e.getMessage());
+        }
+    }
+
+    @IsTest
+    static void aSpecialPlanTakesNamedInstallmentsWithAnAgreedDate() {
+        Map<String, Object> row = new Map<String, Object>{ 'percent' => 100 };
+        assertPlanRefused(row, 'installment name');
+        row.put('name', 'On handover');
+        assertPlanRefused(row, 'agreed date');
+        row.put('dueDate', String.valueOf(TODAY.addDays(30)));
+
+        Opportunity o = opp();
+        Payment_Schedule_Master__c milestone = [SELECT Id FROM Payment_Schedule_Master__c WHERE SAP_Milestone_No__c = 'M1'];
+        Id schemeId = CostSheetGenerationController.saveSpecialPlan(o.Id, unit('PRC-101').Id, 'Named Plan', JSON.serialize(new List<Object>{
+            new Map<String, Object>{ 'milestoneId' => milestone.Id, 'percent' => 40, 'lateInterest' => true },
+            new Map<String, Object>{ 'name' => 'On handover', 'percent' => 60, 'dueDate' => String.valueOf(TODAY.addDays(30)),
+                'lateInterest' => true }
+        }), null);
+        Assert.isFalse([SELECT IsStandard__c FROM Payment_Scheme__c WHERE Id = :schemeId].IsStandard__c);
+
+        Id sheetId = CostSheetGenerationController.saveCostSheet(o.Id, unit('PRC-101').Id, schemeId, null, null, 0, 0, null, null);
+        CostSheetGenerationController.submitCostSheetForApproval(null, sheetId);
+        Cost_Sheet_Payment_Schedule__c preview = [SELECT Name__c, Pay_Date__c, Due_Date__c FROM Cost_Sheet_Payment_Schedule__c
+            WHERE Cost_Sheet__c = :sheetId AND Installment__c = 60];
+        Assert.areEqual('On handover', preview.Name__c);
+        Assert.areEqual(TODAY.addDays(30), preview.Due_Date__c, 'no milestone, so no window');
+        update new Project__c(Id = o.Project__c, Allowed_Days_To_Calculate_Late_Interest__c = 3);
+        Payment_Schedule__c review = FinaliseCostSheetController.generatePaymentSchedulePreview(sheetId)[1];
+        Assert.areEqual('On handover', review.Name);
+        Assert.areEqual(TODAY.addDays(33), review.Due_Date__c, 'the review shows the date finalise gives');
+        FinaliseCostSheetController.createPaymentSchedule(o.Id, sheetId);
+        Payment_Schedule__c named = [SELECT Name, Agreed_Date__c, Pay_Date__c, Due_Date__c, Apply_Late_Interest__c FROM Payment_Schedule__c
+            WHERE Opportunity__c = :o.Id AND Installment__c = 60];
+        Assert.areEqual('On handover', named.Name);
+        Assert.areEqual(TODAY.addDays(30), named.Agreed_Date__c);
+        Assert.isNull(named.Pay_Date__c, 'demanded only when its calling letter is sent');
+        Assert.areEqual(TODAY.addDays(33), named.Due_Date__c, 'agreed date + the project\'s 3 allowed days');
+        Assert.isTrue(named.Apply_Late_Interest__c, 'as the user chose');
+        Assert.isFalse([SELECT Apply_Late_Interest__c FROM Payment_Schedule__c WHERE Opportunity__c = :o.Id AND Installment__c = 40].Apply_Late_Interest__c,
+            'the milestone\'s own setting counts');
+    }
+
+    @IsTest
+    static void aCustomizationOnTheCostSheetBecomesItsOwnTranche() {
+        Map<String, Object> row = new Map<String, Object>();
+        assertCustomizationRefused(row, 'its name');
+        row.put('name', 'Kitchen island');
+        assertCustomizationRefused(row, 'amount above 0');
+        row.put('amount', 100000);
+        row.put('taxPercent', 101);
+        assertCustomizationRefused(row, 'between 0% and 100%');
+        row.put('taxPercent', 18);
+        assertCustomizationRefused(row, 'agreed date');
+        row.put('agreedDate', String.valueOf(TODAY.addDays(20)));
+        row.put('lateInterest', true);
+        row.put('description', 'Marble top');
+
+        Opportunity o = opp();
+        Id sheetId = CostSheetGenerationController.saveCostSheet(o.Id, unit('PRC-101').Id, standardScheme().Id, null, null, 0, 0, null,
+            JSON.serialize(new List<Object>{ row }));
+        CostSheetGenerationController.submitCostSheetForApproval(null, sheetId);
+        Cost_Sheet__c sheet = [SELECT Total_Customization__c, Total_Pricing_Value__c FROM Cost_Sheet__c WHERE Id = :sheetId];
+        Assert.areEqual(118000, sheet.Total_Customization__c);
+        Assert.areEqual(1, CostSheetGenerationController.getOnLoadData(o.Id).customizations.size(), 'a re-quote starts from it');
+
+        Test.startTest();
+        Id second = CostSheetGenerationController.saveCostSheet(o.Id, unit('PRC-101').Id, standardScheme().Id, null, null, 0, 0, 'Dropped the island', '[]');
+        Assert.isTrue([SELECT Revision_Changes__c FROM Cost_Sheet__c WHERE Id = :second].Revision_Changes__c.contains('Customization: ' + Decimal.valueOf(118000).setScale(2).format()));
+
+        Assert.areEqual(1, FinaliseCostSheetController.getCustomizations(sheetId).size());
+        FinaliseCostSheetController.createPaymentSchedule(o.Id, sheetId);
+        Test.stopTest();
+        Payment_Schedule__c tranche = [SELECT Name, Installment__c, Installment_Sequence__c, Total_Amount_Inclusive_Of_Tax__c, Apply_Late_Interest__c, Agreed_Date__c, Pay_Date__c, Due_Date__c,
+            Description__c, Status__c FROM Payment_Schedule__c WHERE Opportunity__c = :o.Id AND Schedule_Type__c = 'Customization'];
+        Assert.areEqual('Kitchen island', tranche.Name);
+        Assert.isNull(tranche.Installment__c, 'outside the plan\'s 100%');
+        Assert.areEqual(118000, tranche.Total_Amount_Inclusive_Of_Tax__c);
+        Assert.isTrue(tranche.Apply_Late_Interest__c, 'as the user chose');
+        Assert.areEqual(TODAY.addDays(20), tranche.Agreed_Date__c);
+        Assert.isNull(tranche.Pay_Date__c, 'demanded only when its calling letter is sent');
+        Assert.areEqual(TODAY.addDays(20), tranche.Due_Date__c, 'the agreed date; this project allows no extra days');
+        Assert.areEqual('Marble top', tranche.Description__c);
+        Assert.areEqual(2, [SELECT COUNT() FROM Payment_Schedule__c WHERE Opportunity__c = :o.Id AND Schedule_Type__c != 'Customization']);
+        Opportunity booked = [SELECT Amount, Total_Customization_Cost__c FROM Opportunity WHERE Id = :o.Id];
+        Assert.areEqual(sheet.Total_Pricing_Value__c, booked.Amount, 'the price of the booking does not change');
+        Assert.areEqual(118000, booked.Total_Customization_Cost__c);
+    }
+
     @IsTest
     static void finaliseIsAllOrNothing() {
         Opportunity o = opp();
         Id sheetId = CostSheetGenerationController.saveCostSheet(o.Id, unit('PRC-101').Id, standardScheme().Id,
-            new List<Id>(), 0, 0, null);
+            new List<Id>(), null, 0, 0, null, null);
         CostSheetGenerationController.submitCostSheetForApproval(null, sheetId);
         Assert.areEqual('Booking', [SELECT Name__c FROM Cost_Sheet_Payment_Schedule__c WHERE Cost_Sheet__c = :sheetId
             ORDER BY Installment_Sequence__c LIMIT 1].Name__c, 'the preview rows carry their installment name');
@@ -295,7 +449,7 @@ private class CostSheetPricingTest {
         booking.Due_Date_Window_Period__c = 14;
         update booking;
         Id sheetId = CostSheetGenerationController.saveCostSheet(o.Id, unit('PRC-101').Id, standardScheme().Id,
-            new List<Id>{ parking().Id }, 0, 0, null);
+            new List<Id>{ parking().Id }, null, 0, 0, null, null);
         Cost_Sheet__c sheet = [SELECT Payment_Scheme__c, Total_Pricing_Value_Excluding_Tax__c, Total_Tax_Value__c, Total_Pricing_Value__c
                                FROM Cost_Sheet__c WHERE Id = :sheetId];
         Assert.areEqual(standardScheme().Id, sheet.Payment_Scheme__c);
@@ -314,8 +468,8 @@ private class CostSheetPricingTest {
                                                          WHERE Cost_Sheet__c = :sheetId ORDER BY Installment_Sequence__c];
         Assert.areEqual(2, preview.size());
         Assert.areEqual(4850000, preview[0].Agreement_Value__c);
-        Assert.areEqual(Date.today(), preview[0].Pay_Date__c, 'standard plan: demanded on the SAP completion date');
-        Assert.areEqual(Date.today().addDays(14), preview[0].Due_Date__c, 'standard plan: demand date + window');
+        Assert.isNull(preview[0].Pay_Date__c, 'demanded only when its calling letter is sent');
+        Assert.areEqual(Date.today().addDays(14), preview[0].Due_Date__c, 'standard plan: completion date + window');
         Assert.isNull(preview[1].Due_Date__c, 'milestone not completed yet');
         Assert.areEqual('Not Due', preview[0].Status__c);
         List<Payment_Schedule__c> review = FinaliseCostSheetController.generatePaymentSchedulePreview(sheetId);
@@ -342,13 +496,13 @@ private class CostSheetPricingTest {
         Payment_Scheme__c foreign = new Payment_Scheme__c(Name = 'Foreign', Project__c = other.Id);
         insert foreign;
         try {
-            CostSheetGenerationController.saveCostSheet(o.Id, unit('PRC-101').Id, foreign.Id, null, 0, 0, null);
+            CostSheetGenerationController.saveCostSheet(o.Id, unit('PRC-101').Id, foreign.Id, null, null, 0, 0, null, null);
             Assert.fail('a plan of another project is refused');
         } catch (AuraHandledException e) {
             Assert.isTrue(e.getMessage().contains('does not belong'), e.getMessage());
         }
         try {
-            CostSheetGenerationController.saveCostSheet(o.Id, unit('PRC-102').Id, standardScheme().Id, null, 0, 0, null);
+            CostSheetGenerationController.saveCostSheet(o.Id, unit('PRC-102').Id, standardScheme().Id, null, null, 0, 0, null, null);
             Assert.fail('a unit on hold is refused');
         } catch (AuraHandledException e) {
             Assert.isTrue(e.getMessage().contains('no longer available'), e.getMessage());
@@ -429,7 +583,7 @@ private class CostSheetPricingTest {
             Unit__c = u.Id, Allocation__c = CarParkAllocation.DEFAULT_ALLOCATION, Status__c = Utility.getPicklistValueByLabel(Unit__c.Status__c, 'Available'));
         insert dflt;
 
-        Id sheetId = CostSheetGenerationController.saveCostSheet(o.Id, u.Id, standardScheme().Id, new List<Id>{ extra.Id }, 0, 0, null);
+        Id sheetId = CostSheetGenerationController.saveCostSheet(o.Id, u.Id, standardScheme().Id, new List<Id>{ extra.Id }, null, 0, 0, null, null);
         FinaliseCostSheetController.markUnitOnHold(sheetId);
 
         Parking__c tied = [SELECT Unit__c, Allocation__c, Status__c FROM Parking__c WHERE Id = :extra.Id];
@@ -460,7 +614,7 @@ private class CostSheetPricingTest {
         Parking__c extra = parking();
         update new Parking__c(Id = extra.Id, Unit__c = unit('PRC-102').Id, Allocation__c = CarParkAllocation.ADDITIONAL);
         try {
-            CostSheetGenerationController.saveCostSheet(o.Id, unit('PRC-101').Id, standardScheme().Id, new List<Id>{ extra.Id }, 0, 0, null);
+            CostSheetGenerationController.saveCostSheet(o.Id, unit('PRC-101').Id, standardScheme().Id, new List<Id>{ extra.Id }, null, 0, 0, null, null);
             Assert.fail('a car park tied to another unit is refused');
         } catch (AuraHandledException e) {
             Assert.isTrue(e.getMessage().contains('no longer available to sell'), e.getMessage());
@@ -487,7 +641,7 @@ private class CostSheetPricingTest {
         };
         Opportunity o = opp();
         Id sheetId = CostSheetGenerationController.saveCostSheet(o.Id, unit('PRC-101').Id, standardScheme().Id,
-            new List<Id>{ parking().Id }, 0, 0, null);
+            new List<Id>{ parking().Id }, null, 0, 0, null, null);
         CostSheetGenerationController.submitCostSheetForApproval(null, sheetId);
         FinaliseCostSheetController.createPaymentSchedule(o.Id, sheetId);
         return o.Id;

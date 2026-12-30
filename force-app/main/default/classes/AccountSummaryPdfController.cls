@@ -91,7 +91,8 @@ public without sharing class AccountSummaryPdfController {
             SELECT Id, AccountId, Account.Name, Account.BillingStreet, Account.BillingCity, Account.BillingState,
                    Account.BillingPostalCode, Account.BillingCountry, CurrencyIsoCode, SPA_Signed__c,
                    Total_Amount_Including_Tax__c, Addition_Car_Park_Cost__c, Total_Interest_Accumulated__c,
-                   Customization_Cost__c, Project__r.Name, Project__r.Company__r.Name,
+                   Total_Customization_Cost__c,
+                   Project__r.Name, Project__r.Company__r.Name,
                    Unit__r.Floor__r.Block__r.Name, Unit__r.Unit_Name_Code__c
             FROM Opportunity
             WHERE Id = :opportunityId
@@ -134,7 +135,7 @@ public without sharing class AccountSummaryPdfController {
             WHERE Customer__c = :accountId
               AND Opportunity__c = :opp.Id
               AND Document_Type__c IN ('DZ', 'DA')
-              AND Transaction_Type__c IN ('Deposit', 'Refund', 'INTEREST', 'CUSTOMIZE')
+              AND Transaction_Type__c IN ('Deposit', 'Refund', 'INTEREST', 'CUSTOMIZ')
               AND Reversed__c = false
             WITH SYSTEM_MODE
             ORDER BY Document_Date__c ASC NULLS FIRST, Id ASC
@@ -161,7 +162,7 @@ public without sharing class AccountSummaryPdfController {
                 ir.value       = fmtParen(equivalent);
                 interestRows.add(ir);
                 interestPaidSum += equivalent;
-            } else if (docT == 'DZ' && txn == 'customize') {
+            } else if (docT == 'DZ' && txn == 'customiz') {
                 customizationPaidSum += equivalent;
             }
         }
@@ -180,10 +181,12 @@ public without sharing class AccountSummaryPdfController {
 
         // demanded so far (Payment_Schedule__c with Demand_Sent__c = true)
         Decimal demandedPct = 0, demandedSum = 0;
+        // A customization has its own lines below, so its tranche is not billed here as well
         for (Payment_Schedule__c ps : [
             SELECT Installment__c, Total_Amount_Inclusive_Of_Tax__c
             FROM Payment_Schedule__c
             WHERE Opportunity__c = :opp.Id AND Demand_Letter_Sent__c = true
+              AND Schedule_Type__c != 'Customization'
             WITH SYSTEM_MODE
         ]) {
             demandedPct += ps.Installment__c == null ? 0 : ps.Installment__c;
@@ -203,7 +206,7 @@ public without sharing class AccountSummaryPdfController {
         interestBalanceDue  = fmtSigned(interestAcc - interestPaidSum);
 
         // customization
-        Decimal custCost        = opp.Customization_Cost__c == null ? 0 : opp.Customization_Cost__c;
+        Decimal custCost        = opp.Total_Customization_Cost__c == null ? 0 : opp.Total_Customization_Cost__c;
         showCustomization       = custCost != 0;
         customizationCost       = fmt(custCost);
         customizationReceived   = fmtParen(customizationPaidSum);

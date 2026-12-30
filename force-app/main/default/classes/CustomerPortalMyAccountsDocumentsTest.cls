@@ -43,7 +43,7 @@ private class CustomerPortalMyAccountsDocumentsTest {
 
             Opportunity booking = new Opportunity(Name = 'My Accounts Booking', AccountId = buyer.Id, Unit__c = unit.Id,
                 StageName = 'Offer Letter and Deposit Collection', CloseDate = Date.today().addMonths(3),
-                Total_Amount_Including_Tax__c = 1000000, Customization_Cost__c = 25000,
+                Total_Amount_Including_Tax__c = 1000000,
                 SPA_Signed_Date__c = Date.newInstance(2026, 5, 20));
             Opportunity notTheirs = new Opportunity(Name = 'Another Booking', AccountId = someoneElse.Id,
                 Unit__c = otherUnit.Id, StageName = 'Offer Letter and Deposit Collection',
@@ -105,76 +105,88 @@ private class CustomerPortalMyAccountsDocumentsTest {
         Assert.areEqual('B303AC1', details.unitNumber);
         String currencyCode = [SELECT CurrencyIsoCode FROM Opportunity WHERE Name = 'My Accounts Booking'].CurrencyIsoCode;
         Assert.areEqual(currencyCode + ' 1,000,000', details.accountSummary.purchasedPrice);
-        Assert.areEqual(currencyCode + ' 25,000', details.accountSummary.customisationCharges);
-        Assert.areEqual('0%', details.accountSummary.percentagePaid);
-        Assert.areEqual(currencyCode + ' 25,000', details.accountSummary.totalPayable, 'The customization is still to pay.');
+        Assert.areEqual(currencyCode + ' 0', details.accountSummary.customisationCharges);
+        Assert.areEqual('0.00%', details.accountSummary.percentagePaid, 'Nothing billed yet.');
     }
 
     @IsTest
-    static void payablesShowWhatWasInvoicedAndWhatWasPaid() {
+    static void payablesAddUpTheReceiptsOfEachTypeAsTheAppDoes() {
         CustomerPortalController.MyAccountDetails details;
         System.runAs(customer()) {
             details = CustomerPortalController.getMyAccountDetails(unitId('B303AC1'));
         }
 
-        Assert.areEqual(2, details.payables.size(), 'The customization cost and the utility: ' + JSON.serialize(details.payables));
-        CustomerPortalController.PayableItem customization = details.payables[0];
-        Assert.areEqual('CUSTOMIZE', customization.type);
-        Assert.isTrue(customization.totalInvoiced.endsWith(' 25,000 , 20/05/2026'), customization.totalInvoiced);
-        Assert.isTrue(customization.totalPaid.endsWith(' 0'), 'Nothing paid yet: ' + customization.totalPaid);
-        CustomerPortalController.PayableItem utility = details.payables[1];
+        Assert.areEqual(1, details.payables.size(), 'One line per SAP transaction type: ' + JSON.serialize(details.payables));
+        CustomerPortalController.PayableItem utility = details.payables[0];
         Assert.areEqual('UTILITY', utility.type);
-        Assert.isTrue(utility.amount.endsWith(' 10,500'), 'The heading is what was invoiced: ' + utility.amount);
-        Assert.isTrue(utility.totalInvoiced.endsWith(' 10,500 , 20/05/2026'), 'Dated the SPA signing: ' + utility.totalInvoiced);
-        Assert.isTrue(utility.totalPaid.endsWith(' 5,250 , 25/06/2026'), 'Dated the latest payment: ' + utility.totalPaid);
+        Assert.isTrue(utility.amount.endsWith(' 15,750'), 'The non-reversed receipts added up: ' + utility.amount);
+        Assert.isTrue(utility.totalInvoiced.endsWith(' 15,750 , 20/05/2026'), 'Dated the SPA signing: ' + utility.totalInvoiced);
+        Assert.isTrue(utility.totalPaid.endsWith(' 15,750 , 25/06/2026'), 'Dated the latest receipt: ' + utility.totalPaid);
     }
 
     @IsTest
-    static void theScreenShowsWhatTheAccountSummarySays() {
+    static void theScreenShowsWhatTheMobileAppShows() {
         Opportunity booking = [SELECT Id, AccountId FROM Opportunity WHERE Name = 'My Accounts Booking'];
         Account buyer = new Account(Id = booking.AccountId);
         insert new Payment_Schedule__c(Opportunity__c = booking.Id, Name = 'Booking Amount', Installment_Sequence__c = 1,
             Agreement_Value__c = 100000, Tax_Amount__c = 0, Other_Charges__c = 0, Other_Tax_Amount__c = 0,
             Demand_Letter_Sent__c = true);
-        // The bill and the payment of the same deposit, and part of the customization paid
         insert new List<SAP_Receipt__c>{
             receipt(booking, buyer, 'DR', 'DEPOSIT', 100000, Date.newInstance(2026, 6, 1), false),
             receipt(booking, buyer, 'DZ', 'DEPOSIT', 100000, Date.newInstance(2026, 6, 10), false),
-            receipt(booking, buyer, 'DZ', 'CUSTOMIZE', 5000, Date.newInstance(2026, 7, 1), false)
+            receipt(booking, buyer, 'DZ', 'CUSTOMIZ', 5000, Date.newInstance(2026, 7, 1), false)
         };
 
         CustomerPortalController.MyAccountDetails details;
-        AccountSummaryPdfController statement;
+        RestContext.request = new RestRequest();
+        RestContext.request.params.put('unitId', String.valueOf(unitId('B303AC1')));
+        RestContext.response = new RestResponse();
         System.runAs(customer()) {
             details = CustomerPortalController.getMyAccountDetails(unitId('B303AC1'));
-            PageReference page = Page.AccountSummaryPdf;
-            page.getParameters().put('opportunityId', String.valueOf(booking.Id));
-            Test.setCurrentPage(page);
-            statement = new AccountSummaryPdfController();
+            API_MyAccountsDetails.getMyAccounts();
         }
+        Assert.areEqual(200, RestContext.response.statusCode, RestContext.response.responseBody.toString());
+        Map<String, Object> data = (Map<String, Object>) ((Map<String, Object>) JSON.deserializeUntyped(
+            RestContext.response.responseBody.toString())).get('data');
 
+        // My Account: every figure as the app writes it (the app's percentage reads "x.xx %")
+        Map<String, Object> app = (Map<String, Object>) data.get('myAccount');
+        Map<String, String> figures = new Map<String, String>();
+        for (Object entry : (List<Object>) app.get('figures')) {
+            Map<String, Object> figure = (Map<String, Object>) entry;
+            figures.put((String) figure.get('key'), (String) figure.get('formatted'));
+        }
         CustomerPortalController.AccountSummary summary = details.accountSummary;
-        Assert.areEqual(statement.demandedAmount, amountOf(summary.totalValueBilled), 'Total Value Billed');
-        Assert.areEqual(statement.totalPayments, amountOf(summary.totalAmountPaid), 'Total Amount Paid');
-        Assert.areEqual(statement.balanceDue, amountOf(summary.totalAmountDue), 'Total Amount Due');
-        Assert.areEqual(statement.customizationCost, amountOf(summary.customisationCharges), 'Customisation Charges');
-        Assert.areEqual(statement.totalPurchasePrice, amountOf(summary.purchasedPrice), 'Purchased Price');
-        Assert.areEqual('10%', summary.percentagePaid, 'Paid of the purchase price, as the statement: ' + statement.totalPaymentsPercent);
-        Assert.isTrue(summary.totalPayable.endsWith(' 20,000'), 'Only the customization is still owed: ' + summary.totalPayable);
+        Assert.areEqual((String) ((Map<String, Object>) app.get('purchasePrice')).get('formatted'), summary.purchasedPrice, 'Purchased Price');
+        Assert.areEqual(figures.get('total_value_billed'), summary.totalValueBilled, 'Total Value Billed');
+        Assert.areEqual(figures.get('total_amount_paid'), summary.totalAmountPaid, 'Total Amount Paid');
+        Assert.areEqual(figures.get('total_amount_due'), summary.totalAmountDue, 'Total Amount Due');
+        Assert.areEqual(figures.get('percentage_paid').remove(' '), summary.percentagePaid, 'Percentage Paid');
+        Assert.areEqual(figures.get('customization_amount'), summary.customisationCharges, 'Customisation Charges');
+        Assert.areEqual(figures.get('total_interest_accumulated'), summary.totalInterestAccumulated, 'Total Interest Accumulated');
+        Assert.areEqual((String) ((Map<String, Object>) app.get('totalPayable')).get('formatted'), summary.totalPayable, 'Total Payable');
 
-        Map<String, CustomerPortalController.PayableItem> payables = new Map<String, CustomerPortalController.PayableItem>();
-        for (CustomerPortalController.PayableItem item : details.payables) {
-            payables.put(item.type, item);
+        // My Payables: the same lines, sums and dates
+        List<Object> appPayables = (List<Object>) data.get('myPayables');
+        Assert.areEqual(appPayables.size(), details.payables.size(), JSON.serialize(details.payables));
+        for (Integer at = 0; at < appPayables.size(); at++) {
+            Map<String, Object> line = (Map<String, Object>) appPayables[at];
+            Map<String, Object> breakdown = (Map<String, Object>) line.get('breakdown');
+            CustomerPortalController.PayableItem shown = details.payables[at];
+            Assert.areEqual((String) line.get('label'), shown.type);
+            Assert.areEqual((String) line.get('formatted'), shown.amount, shown.type);
+            Assert.areEqual(asShown((Map<String, Object>) breakdown.get('totalInvoiced')), shown.totalInvoiced, shown.type + ' invoiced');
+            Assert.areEqual(asShown((Map<String, Object>) breakdown.get('totalPaid')), shown.totalPaid, shown.type + ' paid');
         }
-        Assert.isTrue(payables.get('DEPOSIT').totalInvoiced.contains(' 100,000'), payables.get('DEPOSIT').totalInvoiced);
-        Assert.isTrue(payables.get('DEPOSIT').totalPaid.contains(' 100,000 , 10/06/2026'),
-            'The bill is not counted as a payment: ' + payables.get('DEPOSIT').totalPaid);
-        Assert.isTrue(payables.get('CUSTOMIZE').totalPaid.contains(' 5,000 , 01/07/2026'), payables.get('CUSTOMIZE').totalPaid);
+        Assert.areEqual(3, details.payables.size(), 'Customize, Deposit and Utility');
+        Assert.isTrue(details.payables[1].amount.endsWith(' 200,000'), 'The app adds the bill and the payment: ' + details.payables[1].amount);
     }
 
-    // "LKR 100,000" as the statement writes it: "100,000.00"
-    private static String amountOf(String shown) {
-        return shown.substringAfter(' ').remove('-') + '.00';
+    // The app's breakdown entry as the portal writes it: "LKR 10,500 , 24/05/2026"
+    private static String asShown(Map<String, Object> entry) {
+        String amount = (String) entry.get('formatted');
+        String onDate = (String) entry.get('formattedDate');
+        return String.isBlank(onDate) ? amount : amount + ' , ' + onDate;
     }
 
     @IsTest
@@ -215,8 +227,8 @@ private class CustomerPortalMyAccountsDocumentsTest {
         insert secondBooking;
         Account buyer = new Account(Id = booking.AccountId);
         insert new List<SAP_Receipt__c>{
-            receipt(booking, buyer, 'DZ', 'CUSTOMIZE', 1000, Date.newInstance(2026, 7, 1), false),
-            receipt(secondBooking, buyer, 'DZ', 'CUSTOMIZE', 4000, Date.newInstance(2026, 7, 2), false)
+            receipt(booking, buyer, 'DZ', 'CUSTOMIZ', 1000, Date.newInstance(2026, 7, 1), false),
+            receipt(secondBooking, buyer, 'DZ', 'CUSTOMIZ', 4000, Date.newInstance(2026, 7, 2), false)
         };
 
         AccountSummaryPdfController statement;

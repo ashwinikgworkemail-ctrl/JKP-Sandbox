@@ -68,7 +68,7 @@ private class SAPReceiptsTest {
 
     private static List<Integer> received() {
         List<Integer> amounts = new List<Integer>();
-        for (Payment_Schedule__c schedule : [SELECT Total_Received_Amount__c FROM Payment_Schedule__c ORDER BY Installment_Sequence__c]) {
+        for (Payment_Schedule__c schedule : [SELECT Total_Received_Amount__c FROM Payment_Schedule__c ORDER BY Installment_Sequence__c NULLS LAST]) {
             amounts.add(schedule.Total_Received_Amount__c.intValue());
         }
         return amounts;
@@ -146,7 +146,7 @@ private class SAPReceiptsTest {
         });
 
         Assert.areEqual('INTEREST', receipt('1400000004').Transaction_type__c);
-        Assert.areEqual('CUSTOMIZE', receipt('1400000005').Transaction_type__c, 'SAP\'s 12-character CUSTOMIZ is the CUSTOMIZE value.');
+        Assert.areEqual('CUSTOMIZ', receipt('1400000005').Transaction_type__c);
         Assert.isTrue(results[2].success, results[2].message);
         Assert.areEqual('DR', receipt('1800000001').Document_Type__c, 'Invoices are kept too.');
         Assert.areEqual(new List<Integer>{ 0, 0 }, received(), 'Only DZ or DA with DEPOSIT pays the installments.');
@@ -164,6 +164,118 @@ private class SAPReceiptsTest {
         Assert.areEqual(sale().Id, saved.Opportunity__c);
         Assert.areEqual('BM-INV-77', saved.Assignment__c);
         Assert.areEqual(new List<Integer>{ 0, 0 }, received());
+    }
+
+    /** SAP's sheet: these lines carry the material code in Assignment, and an invoice number or nothing in Reference. */
+    @IsTest
+    static void otherChargesWithTheMaterialInAssignmentAreSavedAndPayNoInstallment() {
+        List<Map<String, Object>> items = new List<Map<String, Object>>();
+        Integer documentNo = 1500000000;
+        for (String charge : new List<String>{ 'UTILITY', 'ACT', 'INSURANCE', 'FB' }) {
+            for (String documentType : new List<String>{ 'DR', 'XR', 'DZ', 'DA' }) {
+                Map<String, Object> item = line(String.valueOf(documentNo++), 100);
+                item.putAll(new Map<String, Object>{ 'assignment' => MATERIAL, 'documentType' => documentType, 'ref1' => charge,
+                    'reference' => documentType == 'DR' || documentType == 'XR' ? 'BM-' + documentNo : null });
+                items.add(item);
+            }
+        }
+
+        for (SAP_Receipts.ResultItem result : save(items)) {
+            Assert.isTrue(result.success, result.message);
+        }
+
+        Opportunity sale = sale();
+        Assert.areEqual(16, [SELECT COUNT() FROM SAP_Receipt__c WHERE Unit__c = :sale.Unit__c AND Opportunity__c = :sale.Id]);
+        Assert.areEqual(new List<Integer>{ 0, 0 }, received());
+    }
+
+    @IsTest
+    static void eachReceiptTypePaysOnlyItsOwnAmount() {
+        Opportunity sale = sale();
+        List<Payment_Schedule__c> installments = [SELECT Id FROM Payment_Schedule__c ORDER BY Installment_Sequence__c];
+        insert new List<Late_Interest__c>{ lateInterest(sale.Id, installments[0].Id, 100), lateInterest(sale.Id, installments[1].Id, 150) };
+        insert new Payment_Schedule__c(Name = 'Kitchen', Opportunity__c = sale.Id, Schedule_Type__c = 'Customization', Agreement_Value__c = 500,
+            Tax_Amount__c = 90, Total_Received_Amount__c = 0, Agreed_Date__c = Date.today(), Demand_Letter_Sent__c = true);
+
+        save(new List<Map<String, Object>>{
+            with(with(line('1600000001', 500), 'documentType', 'SA'), 'ref1', 'INTEREST'),
+            with(line('1600000002', 120), 'ref1', 'INTEREST'),
+            with(with(line('1600000003', 40), 'documentType', 'DA'), 'ref1', 'INTEREST'),
+            with(line('1600000004', 300), 'ref1', 'UTILITY'),
+            with(line('1600000005', 200), 'ref1', 'CUSTOMIZ'),
+            with(with(line('1600000006', 150), 'documentType', 'DA'), 'ref1', 'CUSTOMIZ'),
+            with(with(line('1600000007', 590), 'documentType', 'DR'), 'ref1', 'CUSTOMIZ'),
+            line('1600000008', 2400)
+        });
+
+        Assert.areEqual(new List<Integer>{ 1000, 1000, 350 }, received(), 'A deposit left over does not pay the customization.');
+        List<Payment_Schedule__c> rows = [SELECT Interest_Paid__c, Interest_Balance__c, Total_Amount_Inclusive_Of_Tax__c, Total_Received_Amount__c,
+            Total_Due_Amount__c, Total_Due_Amounts__c, Late_Interest_Amount__c FROM Payment_Schedule__c ORDER BY Installment_Sequence__c NULLS LAST];
+        Assert.areEqual(100, rows[0].Interest_Paid__c, 'The oldest interest is paid first.');
+        Assert.areEqual(0, rows[0].Total_Due_Amounts__c, 'Paid interest is no longer due.');
+        Assert.areEqual(60, rows[1].Interest_Paid__c);
+        Assert.areEqual(90, rows[1].Interest_Balance__c);
+        Assert.areEqual(590, rows[2].Total_Amount_Inclusive_Of_Tax__c);
+        Assert.areEqual(350, rows[2].Total_Received_Amount__c);
+        Assert.areEqual(240, rows[2].Total_Due_Amount__c);
+
+        Opportunity totals = totals();
+        Assert.areEqual(160, totals.Total_Interest_Paid__c);
+        Assert.areEqual(590, totals.Total_Customization_Cost__c);
+        Assert.areEqual(350, totals.Total_Customization_Paid__c);
+        Assert.areEqual(240, totals.Total_Customization_Due__c);
+        Assert.areEqual(0, totals.Total_Amount_Paid__c, 'The customization is kept out of the price totals.');
+
+        for (Payment_Schedule__c installment : installments) {
+            installment.Demand_Letter_Sent__c = true;
+        }
+        update installments;
+        Opportunity demanded = [SELECT Total_Interest_Accumulated__c, Total_Interest_Balance__c, Total_Amount_Paid__c, Total_Payable__c
+            FROM Opportunity WHERE Id = :sale.Id WITH SYSTEM_MODE];
+        Assert.areEqual(250, demanded.Total_Interest_Accumulated__c);
+        Assert.areEqual(90, demanded.Total_Interest_Balance__c);
+        Assert.areEqual(2000, demanded.Total_Amount_Paid__c, 'Installments only.');
+        Assert.areEqual(90 + 240, demanded.Total_Payable__c, 'Interest and customization still to pay.');
+
+        save(new List<Map<String, Object>>{ with(line('1600000002', 120), 'ref1', 'INTEREST') });
+        Assert.areEqual(160, totals().Total_Interest_Paid__c, 'The same line again pays nothing twice.');
+
+        update new List<SAP_Receipt__c>{
+            new SAP_Receipt__c(Id = receipt('1600000002').Id, Reversed__c = true),
+            new SAP_Receipt__c(Id = receipt('1600000005').Id, Reversed__c = true)
+        };
+        totals = totals();
+        Assert.areEqual(40, totals.Total_Interest_Paid__c, 'A reversal gives the interest back.');
+        Assert.areEqual(150, totals.Total_Customization_Paid__c);
+        Assert.areEqual(new List<Integer>{ 1000, 1000, 150 }, received(), 'The installments keep their deposits.');
+    }
+
+    @IsTest
+    static void aRefundLeavesCustomizationAlone() {
+        insert new Payment_Schedule__c(Name = 'Kitchen', Opportunity__c = sale().Id, Schedule_Type__c = 'Customization', Agreement_Value__c = 500,
+            Tax_Amount__c = 0, Total_Received_Amount__c = 0, Agreed_Date__c = Date.today());
+        save(new List<Map<String, Object>>{ line('1700000001', 1500), with(line('1700000002', 500), 'ref1', 'CUSTOMIZ') });
+        save(new List<Map<String, Object>>{ with(line('1700000003', 700), 'ref1', 'REFUND') });
+        Assert.areEqual(new List<Integer>{ 800, 0, 500 }, received());
+    }
+
+    @IsTest
+    static void aCustomizationReceiptWaitsForItsTranche() {
+        save(new List<Map<String, Object>>{ with(line('1700000004', 300), 'ref1', 'CUSTOMIZ') });
+        Assert.areEqual(new List<Integer>{ 0, 0 }, received());
+        insert new Payment_Schedule__c(Name = 'Kitchen', Opportunity__c = sale().Id, Schedule_Type__c = 'Customization', Agreement_Value__c = 500,
+            Tax_Amount__c = 0, Total_Received_Amount__c = 0, Agreed_Date__c = Date.today());
+        Assert.areEqual(new List<Integer>{ 0, 0, 300 }, received());
+    }
+
+    private static Late_Interest__c lateInterest(Id bookingId, Id trancheId, Decimal amount) {
+        return new Late_Interest__c(Opportunity__c = bookingId, Payment_Schedule__c = trancheId, Late_Interest_Amount__c = amount,
+            Late_Interest_Date__c = Date.today());
+    }
+
+    private static Opportunity totals() {
+        return [SELECT Total_Interest_Paid__c, Total_Customization_Cost__c, Total_Customization_Paid__c,
+                    Total_Customization_Due__c, Total_Amount_Paid__c FROM Opportunity WHERE Id = :sale().Id WITH SYSTEM_MODE];
     }
 
     @IsTest

@@ -3,8 +3,8 @@ global class QCRectificationReminderBatch implements Database.Batchable<sObject>
     private static final String TEMPLATE_NAME = 'Escalation_Email_For_QC_Rectification';
 
     /** How long a request may sit in rectification before the contractor is chased.
-     *  Lowered from 5 to 1 for testing (2026-11-19); the business figure is 5 days. */
-    private static final Integer REMINDER_AFTER_DAYS = 1;
+     *  The email itself says "more than 5 days". */
+    private static final Integer REMINDER_AFTER_DAYS = 5;
 
     /**
      * The project whose contractors are chased: the booking's, or the unit's when the request has

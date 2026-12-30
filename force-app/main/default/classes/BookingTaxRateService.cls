@@ -21,7 +21,7 @@
  * Installments
  *  - An installment with nothing received yet is taxed at the rates valid on its Demand Date: in a Tax
  *    Change period at that rate, otherwise as booked. Earlier or (partly) paid installments keep theirs.
- *  - Re-taxed when periods change and when demand dates move (PaymentScheduleMasterTriggerHandler). The tax
+ *  - Re-taxed when periods change and when their dates move (PaymentScheduleMasterTriggerHandler). The tax
  *    is worked out as at finalise: the lines' tax, times the installment's percentage, rounded up.
  *  - The booking's Total Amount Including Tax and Amount move by the same difference.
  */
@@ -293,7 +293,7 @@ public without sharing class BookingTaxRateService {
     // Installments
     // ---------------------------------------------------------------------------------------------
 
-    /** Taxes the bookings' unpaid installments at the rates valid on their demand dates, and moves the bookings' totals. */
+    /** Taxes the bookings' unpaid installments at the rates valid on their agreed or milestone completion dates, and moves the bookings' totals. */
     private static void retax(Set<Id> opportunityIds) {
         Map<String, List<Booking_Tax_Rate__c>> ratesByItem = new Map<String, List<Booking_Tax_Rate__c>>();
         for (Booking_Tax_Rate__c rate : [SELECT Opportunity__c, Unit__c, Parking__c, Rate_Type__c, Tax_Rate__c, Valid_From__c, Valid_To__c
@@ -322,18 +322,21 @@ public without sharing class BookingTaxRateService {
         List<Payment_Schedule__c> retaxed = new List<Payment_Schedule__c>();
         Map<Id, Decimal> differenceByOpp = new Map<Id, Decimal>();
         for (Payment_Schedule__c ps : [
-            SELECT Id, Opportunity__c, Installment__c, Pay_Date__c, Tax_Amount__c, Total_Received_Amount__c
+            SELECT Id, Opportunity__c, Installment__c, Pay_Date__c, Agreed_Date__c, Milestone_Completion_Date__c, Tax_Amount__c, Total_Received_Amount__c
             FROM Payment_Schedule__c WHERE Opportunity__c IN :opportunityIds
         ]) {
             List<Pricing_Element__c> lines = linesByOpp.get(ps.Opportunity__c);
             Boolean paidSomething = ps.Total_Received_Amount__c != null && ps.Total_Received_Amount__c != 0;
-            if (lines == null || ps.Pay_Date__c == null || ps.Installment__c == null || paidSomething) {
+            // Taxed as on the agreed date, else the milestone's completion date; the demand date is blank until the letter is sent.
+            Date taxDate = ps.Agreed_Date__c != null ? ps.Agreed_Date__c
+                : (ps.Milestone_Completion_Date__c != null ? ps.Milestone_Completion_Date__c : ps.Pay_Date__c);
+            if (lines == null || taxDate == null || ps.Installment__c == null || paidSomething) {
                 continue;
             }
             Decimal linesTax = 0;
             for (Pricing_Element__c line : lines) {
                 Id item = line.Material_Unit__c != null ? line.Material_Unit__c : line.Parking__c;
-                Booking_Tax_Rate__c rate = rateOn(ratesByItem.get(ps.Opportunity__c + '|' + item), ps.Pay_Date__c);
+                Booking_Tax_Rate__c rate = rateOn(ratesByItem.get(ps.Opportunity__c + '|' + item), taxDate);
                 Decimal bookedTax = line.Tax_Amount__c == null ? 0 : line.Tax_Amount__c;
                 linesTax += rate != null && rate.Rate_Type__c == TAX_CHANGE ? CostSheetPricing.taxOn(line.Amount__c, rate.Tax_Rate__c) : bookedTax;
             }

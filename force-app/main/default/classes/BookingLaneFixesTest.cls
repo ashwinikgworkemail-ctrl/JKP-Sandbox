@@ -129,8 +129,9 @@ private class BookingLaneFixesTest {
 
     @IsTest
     static void aStageMoveThatFailsKeepsTheTaskOpenAndSaysWhy() {
-        // An Admin cannot be the CS Member (lookup filter), so the move to SPA Creation fails.
-        User notCs = user('Admin');
+        // Whom to put in the group is the administrator's choice (no filter on CS Member), but an inactive user
+        // cannot own a booking, so the move to SPA Creation fails.
+        User notCs = user('Executive_Customer_Service');
         opportunityGroup(new List<Assignment_Group_Member__c>{
             new Assignment_Group_Member__c(Group_Member__c = notCs.Id, Assignment_Id__c = 1)
         });
@@ -138,6 +139,9 @@ private class BookingLaneFixesTest {
         o.StageName = OpportunitySalesFlow.STAGE_OFFER;
         update o;
         Task collectDocs = give(OpportunitySalesFlow.TASK_COLLECT_DOCS);
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            update new User(Id = notCs.Id, IsActive = false);
+        }
 
         Test.startTest();
         collectDocs.Status = 'Completed';
@@ -196,24 +200,27 @@ private class BookingLaneFixesTest {
     }
 
     @IsTest
-    static void signingWithoutEscrowNeedsOnlyTheSpaDateAndMovesToTranchePayment() {
+    static void signingNeedsOnlyTheSpaDateAndMovesToTranchePayment() {
         Opportunity o = opp();
         o.StageName = OpportunitySalesFlow.STAGE_SPA_SIGNING;
         update o;
         Task upload = give(OpportunitySalesFlow.TASK_SIGN_UPLOAD);
 
         SignedSpaEscrowController.SigningContext ctx = SignedSpaEscrowController.getSigningContext(o.Id);
-        Assert.isFalse(ctx.withEscrow, 'no escrow account, so no escrow date is asked for');
         Assert.isTrue(ctx.hasOpenTask);
+
+        Document__c folder = new Document__c(Name = 'Property Documents', Opportunity__c = o.Id, Document_Id__c = 'FOLDER-1');
+        insert folder;
+        insert new Sub_Document__c(Name = 'Signed SPA.pdf', Document__c = folder.Id, Item_Id__c = 'ITEM-1');
 
         Test.startTest();
         try {
-            SignedSpaEscrowController.updateSignedDates(o.Id, Date.today().addDays(3), null);
+            SignedSpaEscrowController.updateSignedDates(o.Id, Date.today().addDays(3));
             Assert.fail('a future SPA date is refused by the task gate');
         } catch (AuraHandledException expected) {
             Assert.isNull([SELECT SPA_Signed_Date__c FROM Opportunity WHERE Id = :o.Id].SPA_Signed_Date__c, 'nothing saved');
         }
-        SignedSpaEscrowController.updateSignedDates(o.Id, Date.today(), null);
+        SignedSpaEscrowController.updateSignedDates(o.Id, Date.today());
         Test.stopTest();
 
         Opportunity after = opp();

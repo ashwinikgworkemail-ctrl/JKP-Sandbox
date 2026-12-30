@@ -285,7 +285,15 @@ private class OpportunityDepositStageTest {
             System.assert(e.getDmlMessage(0).contains('locked'), e.getDmlMessage(0));
         }
 
-        // Issued once, for the finalised cost sheet: no second one.
+        // Issued but never sent (the screen was closed, or the generation failed): it can be generated again.
+        OpportunityDepositStage.LetterState unsent = OfferLetterIssueController.getState(o.Id);
+        System.assertEquals(true, unsent.issued);
+        System.assertEquals(false, unsent.sent);
+        System.assertEquals(true, OfferLetterIssueController.issue(o.Id).isSuccess);
+        System.assertEquals(Date.today(), opp().Offer_Letter_Issued_Date__c);
+
+        // Once it reached the customer there is no second one.
+        update new Opportunity(Id = o.Id, Offer_Letter_Sent__c = true, Offer_Letter_Sent_Date__c = Date.today());
         try {
             OfferLetterIssueController.issue(o.Id);
             System.assert(false, 'The offer letter is issued once');

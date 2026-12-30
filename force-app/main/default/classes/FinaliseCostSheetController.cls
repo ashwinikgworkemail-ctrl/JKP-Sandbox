@@ -43,7 +43,7 @@ public without sharing class FinaliseCostSheetController {
             if(finalize.finalize_CostSheet__c == true){
                 finalizeCostSheet = finalize.Id;
 
-                getPaymentSchemes = [SELECT Id, Name, Installment__c, Agreement_Value__c, Opportunity__c, Opportunity__r.Name ,Tax_Amount__c,Due_Date__c,Pay_Date__c,Other_Charges__c,Other_Tax_Amount__c
+                getPaymentSchemes = [SELECT Id, Name, Installment__c, Agreement_Value__c, Opportunity__c, Opportunity__r.Name ,Tax_Amount__c,Due_Date__c,Pay_Date__c,Agreed_Date__c,Milestone_Completion_Date__c,Other_Charges__c,Other_Tax_Amount__c
                                     FROM Payment_Schedule__c  
                                     WHERE Opportunity__c = :oppRec.Id];
                 System.debug('Payment Schedules: ' + getPaymentSchemes);
@@ -89,6 +89,7 @@ public without sharing class FinaliseCostSheetController {
         List<Payment_Scheme_Installment__c> getPaymetSchemeRecords = [select id,Payment_Scheme__c,Payment_Scheme__r.Name,Installment__c,Name, Payment_Schedule_Master__c,Payment_Schedule_Master__r.Name,Display_Order__c,Payment_Schedule_Master__r.Installment_Code__c, 
         Payment_Schedule_Master__r.Before_AOS_Demand_Letter__c,
         Payment_Schedule_Master__r.Completion_Date__c, Payment_Schedule_Master__r.Due_Date_Window_Period__c, Milestone_Completion_Date__c,
+        Installment_Name__c, Apply_Late_Interest__c,
         Payment_Schedule_Master__r.Installment_Sequence__c,Type__c,Payment_Schedule_Master__r.Description__c  from Payment_Scheme_Installment__c Where Payment_Scheme__c  =:paymentSchemeId];
         System.debug('Received Record Id: ' + recordId);
         System.debug('getPaymetSchemeRecords size: ' + getPaymetSchemeRecords.size());
@@ -134,18 +135,23 @@ public without sharing class FinaliseCostSheetController {
             }
             
             
-            ps.Name = psi.Payment_Schedule_Master__r.Name;
+            ps.Name = installmentName(psi);
             if(ps.Name == 'Token Advance (TA) – Rs.3,12,000/'){
                 tokenAmount = ps.Agreement_Value__c;
             }
 
-            ps.Before_AOS_Demand_Letter__c = psi.Payment_Schedule_Master__r.Before_AOS_Demand_Letter__c;
+            ps.Before_AOS_Demand_Letter__c = psi.Payment_Schedule_Master__r?.Before_AOS_Demand_Letter__c == true;
             // Linked to its scheme installment, so the milestone date reaches it whenever it is filled
             // (PaymentScheduleMasterTriggerHandler); a date already known is set now.
             ps.Payment_Scheme_Installment__c = psi.Id;
-            PaymentScheduleMasterTriggerHandler.applyMilestoneDate(ps, psi.Milestone_Completion_Date__c, psi.Payment_Schedule_Master__r);
+            ps.Schedule_Type__c = PaymentScheduleTriggerHandler.INSTALLMENT;
+            // An installment named on a special plan brings its own late interest setting.
+            ps.Apply_Late_Interest__c = psi.Apply_Late_Interest__c;
+            PaymentScheduleMasterTriggerHandler.applyMilestoneDate(ps, psi.Milestone_Completion_Date__c,
+                psi.Payment_Schedule_Master__r);
             allPaymentSchedules.add(ps);
         }
+        allPaymentSchedules.addAll(customizationTranches(costSheetId, opportunityId));
         
         
         
@@ -167,7 +173,7 @@ public without sharing class FinaliseCostSheetController {
         // announced for later, which the installments demanded from then on take (BookingTaxRateService).
         BookingTaxRateService.afterFinalise(opportunityId);
 
-        List<Payment_Schedule__c> insertedPaymentSchedules = [SELECT Id, Name, Installment__c, Agreement_Value__c, Opportunity__c, Opportunity__r.Name ,Tax_Amount__c,Due_Date__c,Pay_Date__c,Other_Charges__c,Other_Tax_Amount__c
+        List<Payment_Schedule__c> insertedPaymentSchedules = [SELECT Id, Name, Installment__c, Agreement_Value__c, Opportunity__c, Opportunity__r.Name ,Tax_Amount__c,Due_Date__c,Pay_Date__c,Agreed_Date__c,Milestone_Completion_Date__c,Other_Charges__c,Other_Tax_Amount__c
                                                             FROM Payment_Schedule__c WHERE Id IN :allPaymentSchedules];
         
         List<Pricing_Element__c> costPricingAsstnList = [select id,Name,Line_Name__c,Condition_Type__c,Statistical__c,Tax_Percentage__c,Amount__c,Actual_Amount__c,Discount__c,Discount_Amount__c,Tax_Amount__c,PE_Type__c,Quantity__c,Rate__c,Final_Tax_Amount__c,Total_Amount_Excluding_Tax__c from Pricing_Element__c where Cost_Sheet__c =:getCostSheet.ID order by Sequence__c];
@@ -180,6 +186,47 @@ public without sharing class FinaliseCostSheetController {
         return wrp;
     }
     
+    /** The customizations entered on a cost sheet, for the finalise review. */
+    @AuraEnabled
+    public static List<Cost_Sheet_Customization__c> getCustomizations(Id costSheetId) {
+        return [
+            SELECT Id, Name, Amount__c, Tax_Percent__c, Tax_Amount__c, Total_Amount__c, Agreed_Date__c,
+                   Apply_Late_Interest__c, Description__c
+            FROM Cost_Sheet_Customization__c
+            WHERE Cost_Sheet__c = :costSheetId
+            ORDER BY Agreed_Date__c, Name
+        ];
+    }
+
+    /**
+     * One tranche for each customization of the cost sheet, outside the payment plan: no percentage and no installment
+     * sequence, so nothing that works through the installments (deposits, tax changes, booking amount) counts it.
+     */
+    private static List<Payment_Schedule__c> customizationTranches(Id costSheetId, Id opportunityId) {
+        List<Payment_Schedule__c> tranches = new List<Payment_Schedule__c>();
+        for (Cost_Sheet_Customization__c c : getCustomizations(costSheetId)) {
+            tranches.add(new Payment_Schedule__c(
+                Name = c.Name,
+                Opportunity__c = opportunityId,
+                Cost_Sheet__c = costSheetId,
+                Schedule_Type__c = PaymentScheduleTriggerHandler.CUSTOMIZATION,
+                Agreement_Value__c = c.Amount__c,
+                Tax_Amount__c = c.Tax_Amount__c,
+                Other_Charges__c = 0,
+                Other_Tax_Amount__c = 0,
+                Agreed_Date__c = c.Agreed_Date__c,
+                Apply_Late_Interest__c = c.Apply_Late_Interest__c,
+                Description__c = c.Description__c
+            ));
+        }
+        return tranches;
+    }
+
+    /** The name given on a special plan, else the milestone's. */
+    private static String installmentName(Payment_Scheme_Installment__c psi) {
+        return String.isNotBlank(psi.Installment_Name__c) ? psi.Installment_Name__c : psi.Payment_Schedule_Master__r?.Name;
+    }
+
     public class costSheetAndTemplateWrapper{
         @AuraEnabled public List<Payment_Schedule__c> paymentScheduleList{get;set;}
         @AuraEnabled public List<Pricing_Element__c> costPricingAsstnList{get;set;}
@@ -200,7 +247,7 @@ public without sharing class FinaliseCostSheetController {
         
         List<Payment_Schedule__c> existingSchedules = new List<Payment_Schedule__c>();
         if (cs.finalize_CostSheet__c == true) {
-            existingSchedules = [select Id, Name, Installment__c, Agreement_Value__c, Tax_Amount__c, Due_Date__c, Pay_Date__c,
+            existingSchedules = [select Id, Name, Installment__c, Agreement_Value__c, Tax_Amount__c, Due_Date__c, Pay_Date__c, Agreed_Date__c, Milestone_Completion_Date__c,
                                 Other_Charges__c, Other_Tax_Amount__c, Opportunity__c, Opportunity__r.Name from Payment_Schedule__c
                                 where Opportunity__c = :cs.Opportunity__c];
         }
@@ -256,10 +303,10 @@ public without sharing class FinaliseCostSheetController {
     //added by sagar 31-05 
     @AuraEnabled
     public static List<Payment_Schedule__c> generatePaymentSchedulePreview(Id costSheetId) {
-        Cost_Sheet__c getCostSheet = [select Id, Opportunity__c, Total_Pricing_Value_Excluding_Tax__c, Total_Tax_Value__c, Payment_Scheme__c
+        Cost_Sheet__c getCostSheet = [select Id, Opportunity__c, Opportunity__r.Project__r.Allowed_Days_To_Calculate_Late_Interest__c, Total_Pricing_Value_Excluding_Tax__c, Total_Tax_Value__c, Payment_Scheme__c
                                 from Cost_Sheet__c where Id = :costSheetId limit 1];
         
-        List<Payment_Scheme_Installment__c> schemeInstallments = [SELECT Installment__c, Name, Type__c, Payment_Schedule_Master__r.Name,
+        List<Payment_Scheme_Installment__c> schemeInstallments = [SELECT Installment__c, Name, Type__c, Installment_Name__c, Payment_Schedule_Master__r.Name,
                                                                 Payment_Schedule_Master__r.Installment_Sequence__c, Display_Order__c,
                                                                 Milestone_Completion_Date__c, Payment_Schedule_Master__r.Completion_Date__c,
                                                                 Payment_Schedule_Master__r.Due_Date_Window_Period__c
@@ -277,7 +324,7 @@ public without sharing class FinaliseCostSheetController {
             Payment_Schedule__c ps = new Payment_Schedule__c();
             
             ps.Opportunity__c = getCostSheet.Opportunity__c;
-            ps.Name = psi.Payment_Schedule_Master__r.Name;
+            ps.Name = installmentName(psi);
             ps.Installment__c = psi.Installment__c;
             // ps.Agreement_Value__c = (getCostSheet.Total_Pricing_Value_Excluding_Tax__c / 100) * psi.Installment__c;
             // ps.Tax_Amount__c = (getCostSheet.Total_Tax_Value__c / 100) * psi.Installment__c;
@@ -289,7 +336,11 @@ public without sharing class FinaliseCostSheetController {
             //ps.Installment_Sequence__c = (psi.Display_Order__c != null) ? psi.Display_Order__c : 0;
             ps.Installment_Sequence__c = psi.Display_Order__c;
             // The dates finalise will give the installment (shown on the review before finalising).
-            PaymentScheduleMasterTriggerHandler.applyMilestoneDate(ps, psi.Milestone_Completion_Date__c, psi.Payment_Schedule_Master__r);
+            PaymentScheduleMasterTriggerHandler.applyMilestoneDate(ps, psi.Milestone_Completion_Date__c,
+                psi.Payment_Schedule_Master__r);
+            ps.Due_Date__c = PaymentScheduleMasterTriggerHandler.dueDateOf(
+                PaymentScheduleMasterTriggerHandler.baseDateOf(psi.Milestone_Completion_Date__c, psi.Payment_Schedule_Master__r),
+                psi.Payment_Schedule_Master__r, getCostSheet.Opportunity__r.Project__r?.Allowed_Days_To_Calculate_Late_Interest__c, null);
             ps.Diff_Agreement_Value__c = ps.Agreement_Value__c - rawAgreement;
             ps.Diff_Tax_Amount__c = ps.Tax_Amount__c - rawTax;
             

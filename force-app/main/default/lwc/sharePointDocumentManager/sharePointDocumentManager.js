@@ -72,6 +72,8 @@ export default class SharePointDocumentManager extends LightningElement {
     // Tells the page (related lists, Project Configurations) that files changed
     notifyPage() {
         this.dispatchEvent(new RefreshEvent());
+        // The component holding this uploader (e.g. the Deed of Assignment wizard) re-reads its own checklist
+        this.dispatchEvent(new CustomEvent('fileschange'));
     }
 
     async loadDocuments() {

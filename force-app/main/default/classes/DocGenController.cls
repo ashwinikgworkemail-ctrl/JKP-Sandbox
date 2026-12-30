@@ -1863,8 +1863,15 @@ public without sharing class DocGenController {
 
     @AuraEnabled
     public static List<Lawyer_Detail__c> searchLawyers(String searchKey) {
-        if (String.isBlank(searchKey) || searchKey.trim().length() < 2) {
-            return new List<Lawyer_Detail__c>();
+        if (String.isBlank(searchKey)) {
+            return [
+                SELECT Id, Name, Name__c, Code_No__c, Attorney_And_Notary_Number__c,
+                       Deed_Number__c, Duplicate_Sent_To__c, Judicial_Province__c,
+                       Judicial_Zone_Of_Notary__c, Phone__c
+                FROM Lawyer_Detail__c
+                WITH SYSTEM_MODE ORDER BY Name__c
+                LIMIT 7
+            ];
         }
         String searchValue = '%' + searchKey.trim() + '%';
         return [
@@ -1873,7 +1880,7 @@ public without sharing class DocGenController {
             FROM Lawyer_Detail__c
             WHERE Name__c LIKE :searchValue
             WITH SYSTEM_MODE ORDER BY Name__c
-            LIMIT 50
+            LIMIT 7
         ];
     }
 

@@ -217,4 +217,13 @@ public with sharing class Utility {
     }
 
     public class PicklistValueException extends Exception {}
+
+    public static Boolean isWithinBusinessHours() {
+        List<BusinessHours> defaultHours = [SELECT Id FROM BusinessHours  WHERE IsDefault = true LIMIT 1 ];
+        if (defaultHours.isEmpty()) {
+            System.debug( LoggingLevel.ERROR, 'No default Business Hours configuration found.');
+            return false;
+        }
+        return BusinessHours.isWithin(defaultHours[0].Id, System.now() );
+    }
 }

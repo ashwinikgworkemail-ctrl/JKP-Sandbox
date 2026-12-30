@@ -632,7 +632,14 @@ public with sharing class SpecialDiscountUnitController {
 
 
         if (!recordsToInsert.isEmpty()) {
-            insert recordsToInsert;
+            try {
+                insert recordsToInsert;
+            } catch (DmlException refused) {
+                // Says why (DiscountGovernance) instead of "Unexpected error occurred."
+                AuraHandledException reason = new AuraHandledException(refused.getDmlMessage(0));
+                reason.setMessage(refused.getDmlMessage(0));
+                throw reason;
+            }
         }
 
 

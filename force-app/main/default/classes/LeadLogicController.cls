@@ -347,8 +347,6 @@ public class LeadLogicController {
     private static Boolean isSameSubSource(Lead existingLead, Lead newLead){
         return existingLead.Lead_Sub_Source__c == newLead.Lead_Sub_Source__c;
     }
-    // When a lead that carries Referred By is converted, the opportunity it became gets the same customer, so the
-    // referral is visible from the booking as well (the standard Convert does not map custom lookups by itself).
     // The Sales Member is the person who worked the lead through to conversion. Standard Convert
     // carries the owner across but nothing was filling this field, so every booking sat blank.
     // The CS Member is deliberately left alone here: it is allocated round robin when the booking
@@ -390,9 +388,11 @@ public class LeadLogicController {
         }
     }
 
-    // The customer's email and phone, copied to the opportunity a lead became when the opportunity has none yet.
-    // Project and Lead Sub Source are custom Lead fields, so the standard lead field mapping (LeadConvertSettings)
-    // carries them; Email and Phone are standard Lead fields, which that mapping cannot map, hence this code.
+    // The customer's email and phone, copied to the opportunity a lead became when the opportunity has none yet, and
+    // the email to its account (letters and receipts are emailed to Account.Email__c).
+    // Project, Lead Sub Source, Customer Type and Referred By are custom Lead fields, so the standard lead field
+    // mapping (LeadConvertSettings) carries them; Email and Phone are standard Lead fields, which that mapping
+    // cannot map (not through a formula field either: "Datatype mismatch"), hence this code.
     public static void copyLeadFieldsToOpportunity(List<Lead> leads, Map<Id, Lead> oldMap) {
         Map<Id, Lead> leadByOpportunity = new Map<Id, Lead>();
         for (Lead converted : leads) {
@@ -402,12 +402,13 @@ public class LeadLogicController {
                 leadByOpportunity.put(converted.ConvertedOpportunityId, converted);
             }
         }
+        copyEmailToAccount(leads, oldMap);
         if (leadByOpportunity.isEmpty()) {
             return;
         }
         List<Opportunity> bookings = new List<Opportunity>();
         for (Opportunity booking : [
-            SELECT Id, Email__c, Phone__c FROM Opportunity
+            SELECT Id, Email__c, Phone__c, Lead__c FROM Opportunity
             WHERE Id IN :leadByOpportunity.keySet() WITH SYSTEM_MODE
         ]) {
             Lead source = leadByOpportunity.get(booking.Id);
@@ -418,6 +419,10 @@ public class LeadLogicController {
             }
             if (String.isBlank(booking.Phone__c) && String.isNotBlank(source.Phone)) {
                 booking.Phone__c = source.Phone;
+                changed = true;
+            }
+            if (String.isBlank(booking.Lead__c) && String.isNotBlank(source.Id)) {
+                booking.Lead__c = source.Id;
                 changed = true;
             }
             if (changed) {
@@ -431,6 +436,34 @@ public class LeadLogicController {
             update as system bookings;
         } catch (DmlException e) {
             System.debug(LoggingLevel.ERROR, 'Lead details not copied to the opportunity: ' + e.getMessage());
+        }
+    }
+
+    private static void copyEmailToAccount(List<Lead> leads, Map<Id, Lead> oldMap) {
+        Map<Id, String> emailByAccount = new Map<Id, String>();
+        for (Lead converted : leads) {
+            Lead before = oldMap == null ? null : oldMap.get(converted.Id);
+            Boolean justConverted = converted.IsConverted && (before == null || !before.IsConverted);
+            if (justConverted && converted.ConvertedAccountId != null && String.isNotBlank(converted.Email)) {
+                emailByAccount.put(converted.ConvertedAccountId, converted.Email);
+            }
+        }
+        if (emailByAccount.isEmpty()) {
+            return;
+        }
+        List<Account> customers = new List<Account>();
+        for (Account customer : [
+            SELECT Id FROM Account WHERE Id IN :emailByAccount.keySet() AND Email__c = null WITH SYSTEM_MODE
+        ]) {
+            customers.add(new Account(Id = customer.Id, Email__c = emailByAccount.get(customer.Id)));
+        }
+        if (customers.isEmpty()) {
+            return;
+        }
+        try {
+            update as system customers;
+        } catch (DmlException e) {
+            System.debug(LoggingLevel.ERROR, 'Email not copied to the account: ' + e.getMessage());
         }
     }
 
@@ -494,36 +527,6 @@ public class LeadLogicController {
             valid.add(ld);
         }
         return valid;
-    }
-
-    public static void copyReferredByToOpportunity(List<Lead> leads, Map<Id, Lead> oldMap) {
-        Map<Id, Id> referrerByOpportunity = new Map<Id, Id>();
-        for (Lead converted : leads) {
-            Lead before = oldMap == null ? null : oldMap.get(converted.Id);
-            Boolean justConverted = converted.IsConverted && (before == null || !before.IsConverted);
-            if (justConverted && converted.ConvertedOpportunityId != null && converted.Referred_By__c != null) {
-                referrerByOpportunity.put(converted.ConvertedOpportunityId, converted.Referred_By__c);
-            }
-        }
-        if (referrerByOpportunity.isEmpty()) {
-            return;
-        }
-        List<Opportunity> bookings = new List<Opportunity>();
-        for (Opportunity booking : [
-            SELECT Id, Referred_By__c FROM Opportunity WHERE Id IN :referrerByOpportunity.keySet() WITH SYSTEM_MODE
-        ]) {
-            if (booking.Referred_By__c == null) {
-                booking.Referred_By__c = referrerByOpportunity.get(booking.Id);
-                bookings.add(booking);
-            }
-        }
-        if (!bookings.isEmpty()) {
-            try {
-                update as system bookings;
-            } catch (DmlException e) {
-                System.debug(LoggingLevel.ERROR, 'Referred By not copied to the opportunity: ' + e.getMessage());
-            }
-        }
     }
 
     // The duplicate check of the leads that are not channel partner leads (a CP lead follows the CP rules,
@@ -676,6 +679,8 @@ public class LeadLogicController {
             ContentAsset blueLogo = logoAssetsMap.get('Logo_Blue');
             jkpBlueLogoUrl = orgDomainUrl + '/file-asset-public/' + blueLogo.DeveloperName + '?oid=' + orgId;
         }
+        // A lead has one open contact task: a new owner takes it over instead of getting a second one
+        Map<Id, Task> openContactTasks = openContactTasks(leads);
         for (Lead l : leads) {
             if (l.OwnerId == null || !usersMap.containsKey(l.OwnerId)) {
                 continue;
@@ -696,27 +701,14 @@ public class LeadLogicController {
             String subject = template[0].Subject;
             subject = subject.replace('{!Lead.Name}', String.isBlank(l.Name) ? '' : l.Name);
             Messaging.SingleEmailMessage mail = new Messaging.SingleEmailMessage();
-            if(l.Lead_Classification__c == 'Hot') {
-                Task tk = new Task();
-                tk.Subject = 'Contact the lead within 1 hr';
-                tk.Status = 'Not Started';
-                tk.Priority = 'Normal';
-                tk.OwnerId = l.OwnerId;
-                tk.WhoId = l.Id;
-                tk.ActivityDate = l.Lead_Assigned_Date_Time__c == null ? Date.today() : l.Lead_Assigned_Date_Time__c.date();
-                tk.Description = 'Follow-up generated after Lead Assignment.';
-                tasksToInsert.add(tk);
-            } else {
-                Task tk = new Task();
-                tk.Subject = 'Contact the lead within 4 hrs';
-                tk.Status = 'Not Started';
-                tk.Priority = 'Normal';
-                tk.OwnerId = l.OwnerId;
-                tk.WhoId = l.Id;
-                tk.ActivityDate = l.Lead_Assigned_Date_Time__c == null ? Date.today() : l.Lead_Assigned_Date_Time__c.date();
-                tk.Description = 'Follow-up generated after Lead Assignment.';
-                tasksToInsert.add(tk);
-            }
+            Task tk = openContactTasks.containsKey(l.Id)
+                ? new Task(Id = openContactTasks.get(l.Id).Id)
+                : new Task(WhoId = l.Id, Status = 'Not Started', Priority = 'Normal');
+            tk.Subject = l.Lead_Classification__c == 'Hot' ? 'Contact the lead within 1 hr' : 'Contact the lead within 4 hrs';
+            tk.OwnerId = l.OwnerId;
+            tk.ActivityDate = l.Lead_Assigned_Date_Time__c == null ? Date.today() : l.Lead_Assigned_Date_Time__c.date();
+            tk.Description = 'Follow-up generated after Lead Assignment.';
+            tasksToInsert.add(tk);
             mail.setToAddresses(new String[] { owner.Email });
             if (!oweaList.isEmpty()) {
                 mail.setOrgWideEmailAddressId(
@@ -729,11 +721,74 @@ public class LeadLogicController {
             emailsToSend.add(mail);
         }
         if(!tasksToInsert.isEmpty()) {
-            Database.insert(tasksToInsert, AccessLevel.SYSTEM_MODE);
+            Database.upsert(tasksToInsert, AccessLevel.SYSTEM_MODE);
         }
         if (!emailsToSend.isEmpty()) {
             Messaging.sendEmail(emailsToSend);
         }
+    }
+
+    // The tasks the lead flow raises, by what completes them
+    public static final Set<String> CALL_TASKS = new Set<String>{
+        'Contact the lead within 1 hr', 'Contact the lead within 4 hrs', 'Lead Follow Up Call'
+    };
+    public static final Set<String> VISIT_TASKS = new Set<String>{ 'Schedule a visit' };
+
+    /** Completes the leads' open tasks with these subjects: the call was made, or the visit was booked. */
+    public static void closeLeadTasks(Set<Id> leadIds, Set<String> subjects) {
+        if (leadIds.isEmpty()) {
+            return;
+        }
+        List<Task> done = new List<Task>();
+        for (Task t : [
+            SELECT Id FROM Task
+            WHERE WhoId IN :leadIds AND IsClosed = false AND Subject IN :subjects WITH SYSTEM_MODE
+        ]) {
+            done.add(new Task(Id = t.Id, Status = 'Completed'));
+        }
+        if (!done.isEmpty()) {
+            update as system done;
+        }
+    }
+
+    /** A converted lead's open tasks are done; Salesforce may have moved them to the contact it became already. */
+    public static void closeConvertedLeadTasks(List<Lead> leads, Map<Id, Lead> oldMap) {
+        Set<Id> whoIds = new Set<Id>();
+        for (Lead converted : leads) {
+            Lead before = oldMap == null ? null : oldMap.get(converted.Id);
+            if (converted.IsConverted && (before == null || !before.IsConverted)) {
+                whoIds.add(converted.Id);
+                if (converted.ConvertedContactId != null) {
+                    whoIds.add(converted.ConvertedContactId);
+                }
+            }
+        }
+        Set<String> subjects = new Set<String>(CALL_TASKS);
+        subjects.addAll(VISIT_TASKS);
+        closeLeadTasks(whoIds, subjects);
+    }
+
+    /** A visit was booked for the lead: its "Schedule a visit" task is done. */
+    public static void closeVisitTasks(List<Visit__c> visits) {
+        Set<Id> leadIds = new Set<Id>();
+        for (Visit__c v : visits) {
+            if (v.Lead__c != null) {
+                leadIds.add(v.Lead__c);
+            }
+        }
+        closeLeadTasks(leadIds, VISIT_TASKS);
+    }
+
+    private static Map<Id, Task> openContactTasks(List<Lead> leads) {
+        Map<Id, Task> result = new Map<Id, Task>();
+        for (Task t : [
+            SELECT Id, WhoId FROM Task
+            WHERE WhoId IN :leads AND IsClosed = false AND Subject LIKE 'Contact the lead within%'
+            WITH SYSTEM_MODE ORDER BY CreatedDate
+        ]) {
+            result.put(t.WhoId, t);
+        }
+        return result;
     }
 
     /**

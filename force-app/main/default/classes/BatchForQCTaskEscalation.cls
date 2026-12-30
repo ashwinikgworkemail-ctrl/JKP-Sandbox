@@ -43,7 +43,7 @@ public without sharing class BatchForQCTaskEscalation implements Database.Batcha
         List<EmailTemplate> templates = [
             SELECT Id, DeveloperName, HtmlValue, Subject
             FROM EmailTemplate
-            WHERE DeveloperName = 'Email_For_QC_Task_Escalation'
+            WHERE DeveloperName = 'QC_Task_Escalation_Email'
             LIMIT 1
         ];
 
@@ -117,9 +117,11 @@ public without sharing class BatchForQCTaskEscalation implements Database.Batcha
 
             for (Integer i = 0; i < results.size(); i++) {
                 if (results[i].isSuccess()) {
-                    Task taskToUpdate = tasksToUpdate[i];
-                    taskToUpdate.QC_Manager_Escalation_Sent__c = true;
-                    successfullyEscalated.add(taskToUpdate);
+                    // Only the mark: IsClosed and CreatedDate, read above, cannot be saved
+                    successfullyEscalated.add(new Task(
+                        Id = tasksToUpdate[i].Id,
+                        QC_Manager_Escalation_Sent__c = true
+                    ));
                 } else {
                     for (Messaging.SendEmailError err : results[i].getErrors()) {
                         System.debug('QC Escalation Email Failed: ' + err.getMessage());

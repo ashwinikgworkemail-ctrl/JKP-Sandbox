@@ -32,6 +32,7 @@ const TEXT = {
     progress: 'Construction Progress',
     viewUpdates: 'View Project Updates',
     unitNumberPrefix: 'Unit Number: ',
+    blockPrefix: 'Block ',
     back: 'Back',
     images: 'Images',
     videos: 'Videos',
@@ -57,9 +58,19 @@ const ICONS = {
     close: CLOSE
 };
 
+// The unit's own Construction Progress, kept to the 2 decimals the field holds (54.5 stays 54.5, not 55), so the
+// portal shows the same figure as the mobile app. Blank counts as 0.
+// "U-1001 · Block B001": the unit and its block, as the mobile app shows them; just the unit when there is no block
+function unitLine(project) {
+    if (!project.unitNumber) {
+        return '';
+    }
+    return project.block ? project.unitNumber + ' · ' + TEXT.blockPrefix + project.block : project.unitNumber;
+}
+
 function clampProgress(value) {
     const n = Number(value);
-    return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : 0;
+    return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n * 100) / 100)) : 0;
 }
 
 export default class CustomerPortal_ConstructionStatus extends LightningElement {
@@ -182,6 +193,7 @@ export default class CustomerPortal_ConstructionStatus extends LightningElement 
                 progressValue: progress,
                 progressLabel: progress + '%',
                 progressBarStyle: 'width: ' + progress + '%;',
+                unitLine: unitLine(project),
                 currentImageUrl,
                 showImage: this.isUsableImage(currentImageUrl),
                 hasMultipleImages: images.length > 1,
@@ -252,7 +264,7 @@ export default class CustomerPortal_ConstructionStatus extends LightningElement 
             progressValue: progress,
             progressLabel: progress + '%',
             progressBarStyle: 'width: ' + progress + '%;',
-            unitLabel: project.unitNumber ? TEXT.unitNumberPrefix + project.unitNumber : ''
+            unitLabel: project.unitNumber ? TEXT.unitNumberPrefix + unitLine(project) : ''
         };
     }
 

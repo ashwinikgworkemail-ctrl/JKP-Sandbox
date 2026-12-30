@@ -16,6 +16,7 @@ trigger VisitTrigger on Visit__c (before update, after insert, after update) {
         PartnerSiteVisitService.afterUpdate(Trigger.new, Trigger.oldMap);
     } else {
         PartnerSiteVisitService.afterInsert(Trigger.new);
+        LeadLogicController.closeVisitTasks(Trigger.new);
     }
     LeadLogicController.applyFirstSiteVisitRule(Trigger.new, Trigger.isUpdate ? Trigger.oldMap : null);
 }

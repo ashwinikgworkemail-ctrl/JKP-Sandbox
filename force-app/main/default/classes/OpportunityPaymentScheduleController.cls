@@ -29,6 +29,12 @@ public with sharing class OpportunityPaymentScheduleController {
 
     }
 
+    /** The milestone's name; a customization and an installment named on a special plan show their own. */
+    private static String milestoneName(Payment_Schedule__c ps) {
+        String name = ps.Payment_Scheme_Installment__r?.Payment_Schedule_Master__r?.Name;
+        return PaymentScheduleTriggerHandler.isCustomization(ps) ? 'Customization' : (name == null ? ps.Name : name);
+    }
+
     public class ProjectOption {
         @AuraEnabled public String label;
         @AuraEnabled public String value;
@@ -70,7 +76,8 @@ public with sharing class OpportunityPaymentScheduleController {
             WHERE Demand_Letter_Sent__c = false
             AND Payment_Scheme_Installment__c != null
             AND Payment_Scheme_Installment__r.Payment_Schedule_Master__c != null
-            AND Payment_Scheme_Installment__r.Payment_Schedule_Master__r.Completion_Date__c != null
+            AND (Payment_Scheme_Installment__r.Payment_Schedule_Master__r.Completion_Date__c != null
+                OR Payment_Scheme_Installment__r.Milestone_Completion_Date__c != null)
             GROUP BY
                 Payment_Scheme_Installment__r.Payment_Schedule_Master__c,
                 Payment_Scheme_Installment__r.Payment_Schedule_Master__r.Name,
@@ -114,16 +121,19 @@ public with sharing class OpportunityPaymentScheduleController {
                    Opportunity__r.Unit__r.Unit_Name_Code__c,
                    Installment_Sequence__c,
                    Total_Due_Amount__c,
-                   Pay_Date__c,
+                   Pay_Date__c, Agreed_Date__c,
                    Payment_Scheme_Installment__c,Payment_Scheme_Installment__r.Payment_Schedule_Master__r.Name,
                    Payment_Scheme_Installment__r.Payment_Schedule_Master__c,
                    Payment_Scheme_Installment__r.Payment_Schedule_Master__r.Completion_Date__c,
-                   Send_Interest__c
+                   Payment_Scheme_Installment__r.Milestone_Completion_Date__c,
+                   Send_Interest__c, Schedule_Type__c
             FROM Payment_Schedule__c
             WHERE Demand_Letter_Sent__c = false
-            AND Payment_Scheme_Installment__c != null AND Opportunity__r.StageName != 'Cancelled'
-            AND Payment_Scheme_Installment__r.Payment_Schedule_Master__c != null
-            AND Payment_Scheme_Installment__r.Payment_Schedule_Master__r.Completion_Date__c <= :todayDate
+            AND Opportunity__r.StageName != 'Cancelled'
+            AND ((Schedule_Type__c = 'Customization' AND Agreed_Date__c <= :todayDate)
+                OR Payment_Scheme_Installment__r.Milestone_Completion_Date__c <= :todayDate
+                OR (Payment_Scheme_Installment__r.Milestone_Completion_Date__c = null
+                    AND Payment_Scheme_Installment__r.Payment_Schedule_Master__r.Completion_Date__c <= :todayDate))
             ORDER BY Payment_Scheme_Installment__r.Payment_Schedule_Master__r.Completion_Date__c ASC
         ];
         List<Payment_Schedule__c> filteredSchedules = new List<Payment_Schedule__c>();
@@ -134,7 +144,7 @@ public with sharing class OpportunityPaymentScheduleController {
             if (projectId != null && ps.Opportunity__r.Project__c != projectId ) {
                 continue;
             }
-            if (paymentScheduleMasterId != null && ps.Payment_Scheme_Installment__r.Payment_Schedule_Master__c != paymentScheduleMasterId ) {
+            if (paymentScheduleMasterId != null && ps.Payment_Scheme_Installment__r?.Payment_Schedule_Master__c != paymentScheduleMasterId ) {
                 continue;
             }
             filteredSchedules.add(ps);
@@ -155,7 +165,7 @@ public with sharing class OpportunityPaymentScheduleController {
                        Installment_Sequence__c,
                        Total_Due_Amounts__c,
                        Total_Due_Amount__c,
-                       Late_Interest_Amount__c
+                       Interest_Balance__c
                 FROM Payment_Schedule__c
                 WHERE Opportunity__c IN :opportunityIds
                 AND Installment_Sequence__c != null
@@ -186,9 +196,13 @@ public with sharing class OpportunityPaymentScheduleController {
             item.InstallmentSequence =  ps.Installment_Sequence__c == null ? '' : String.valueOf(ps.Installment_Sequence__c);
             item.CurrentAmount = ps.Total_Due_Amount__c;
             item.PayDate = ps.Pay_Date__c;
-            item.CompletionDate = ps.Payment_Scheme_Installment__r.Payment_Schedule_Master__r.Completion_Date__c;
-            item.PaymentScheduleMasterId =ps.Payment_Scheme_Installment__r.Payment_Schedule_Master__c;
-            item.PaymentScheduleMasterName =  ps.Payment_Scheme_Installment__r.Payment_Schedule_Master__r.Name;
+            // A customization is called on its agreed date, a special plan's tranche on the date agreed in the plan,
+            // a standard one on completion.
+            item.CompletionDate = PaymentScheduleTriggerHandler.isCustomization(ps) ? ps.Agreed_Date__c : PaymentScheduleMasterTriggerHandler.baseDateOf(
+                ps.Payment_Scheme_Installment__r?.Milestone_Completion_Date__c,
+                ps.Payment_Scheme_Installment__r?.Payment_Schedule_Master__r);
+            item.PaymentScheduleMasterId =ps.Payment_Scheme_Installment__r?.Payment_Schedule_Master__c;
+            item.PaymentScheduleMasterName =  milestoneName(ps);
 
             Decimal totalOutstanding = 0;
             Decimal totalInterest = 0;
@@ -199,8 +213,8 @@ public with sharing class OpportunityPaymentScheduleController {
                         if (previousPS.Total_Due_Amounts__c != null) {
                             totalOutstanding += previousPS.Total_Due_Amounts__c;
                         }
-                        if (previousPS.Late_Interest_Amount__c != null && previousPS.Late_Interest_Amount__c != 0 && previousPS.Total_Due_Amount__c != null &&  previousPS.Total_Due_Amount__c != 0  ) {
-                            totalInterest += previousPS.Late_Interest_Amount__c;
+                        if (previousPS.Interest_Balance__c != null && previousPS.Interest_Balance__c != 0 && previousPS.Total_Due_Amount__c != null &&  previousPS.Total_Due_Amount__c != 0  ) {
+                            totalInterest += previousPS.Interest_Balance__c;
                         }
                     }
                 }
@@ -233,11 +247,12 @@ public with sharing class OpportunityPaymentScheduleController {
     public static List<PaymentScheduleWrapper> getEligiblePaymentSchedulesForReminder(Id opportunityId, Id projectId, Id paymentScheduleMasterId ) {
         Date todayDate = Date.today();
         List<Payment_Schedule__c> schedules = [SELECT Id, Name, Total_Due_Amounts__c,Opportunity__c,Opportunity__r.Name,Opportunity__r.Project__c, Opportunity__r.Unit__c, Opportunity__r.Project__r.Name,
-            Opportunity__r.Unit__r.Unit_Name_Code__c,Installment_Sequence__c, Total_Due_Amount__c, Pay_Date__c, Payment_Scheme_Installment__c,Payment_Scheme_Installment__r.Payment_Schedule_Master__r.Name,
-            Payment_Scheme_Installment__r.Payment_Schedule_Master__c, Payment_Scheme_Installment__r.Payment_Schedule_Master__r.Completion_Date__c,Send_Interest_For_First_Reminder__c
+            Opportunity__r.Unit__r.Unit_Name_Code__c,Installment_Sequence__c, Total_Due_Amount__c, Pay_Date__c, Agreed_Date__c, Payment_Scheme_Installment__c,Payment_Scheme_Installment__r.Payment_Schedule_Master__r.Name,
+            Payment_Scheme_Installment__r.Payment_Schedule_Master__c, Payment_Scheme_Installment__r.Payment_Schedule_Master__r.Completion_Date__c, Payment_Scheme_Installment__r.Milestone_Completion_Date__c, Schedule_Type__c,
+            Send_Interest_For_First_Reminder__c
             FROM Payment_Schedule__c WHERE Demand_Letter_Sent__c = True AND First_Reminder_Sent_Date__c = null
-            AND Payment_Scheme_Installment__c != null AND Opportunity__r.StageName != 'Cancelled'
-            AND Payment_Scheme_Installment__r.Payment_Schedule_Master__c != null
+            AND Opportunity__r.StageName != 'Cancelled'
+            AND (Schedule_Type__c = 'Customization' OR Payment_Scheme_Installment__c != null)
             ORDER BY Payment_Scheme_Installment__r.Payment_Schedule_Master__r.Completion_Date__c ASC
         ];
         List<Payment_Schedule__c> filteredSchedules = new List<Payment_Schedule__c>();
@@ -248,7 +263,7 @@ public with sharing class OpportunityPaymentScheduleController {
             if (projectId != null && ps.Opportunity__r.Project__c != projectId ) {
                 continue;
             }
-            if (paymentScheduleMasterId != null && ps.Payment_Scheme_Installment__r.Payment_Schedule_Master__c != paymentScheduleMasterId ) {
+            if (paymentScheduleMasterId != null && ps.Payment_Scheme_Installment__r?.Payment_Schedule_Master__c != paymentScheduleMasterId ) {
                 continue;
             }
             filteredSchedules.add(ps);
@@ -263,7 +278,7 @@ public with sharing class OpportunityPaymentScheduleController {
 
         Map<Id, List<Payment_Schedule__c>> previousSchedulesMap = new Map<Id, List<Payment_Schedule__c>>();
         if (!opportunityIds.isEmpty()) {
-            List<Payment_Schedule__c> previousSchedules = [SELECT Id,Opportunity__c, Installment_Sequence__c,Total_Due_Amounts__c,Total_Due_Amount__c,Late_Interest_Amount__c
+            List<Payment_Schedule__c> previousSchedules = [SELECT Id,Opportunity__c, Installment_Sequence__c,Total_Due_Amounts__c,Total_Due_Amount__c,Interest_Balance__c
                 FROM Payment_Schedule__c WHERE Opportunity__c IN :opportunityIds AND Installment_Sequence__c != null];
             for (Payment_Schedule__c previousPS : previousSchedules) {
                 if (!previousSchedulesMap.containsKey(previousPS.Opportunity__c)) {
@@ -287,9 +302,11 @@ public with sharing class OpportunityPaymentScheduleController {
             item.InstallmentSequence =  ps.Installment_Sequence__c == null ? '' : String.valueOf(ps.Installment_Sequence__c);
             item.CurrentAmount = ps.Total_Due_Amount__c;
             item.PayDate = ps.Pay_Date__c;
-            item.CompletionDate = ps.Payment_Scheme_Installment__r.Payment_Schedule_Master__r.Completion_Date__c;
-            item.PaymentScheduleMasterId =ps.Payment_Scheme_Installment__r.Payment_Schedule_Master__c;
-            item.PaymentScheduleMasterName =  ps.Payment_Scheme_Installment__r.Payment_Schedule_Master__r.Name;
+            item.CompletionDate = PaymentScheduleTriggerHandler.isCustomization(ps) ? ps.Agreed_Date__c : PaymentScheduleMasterTriggerHandler.baseDateOf(
+                ps.Payment_Scheme_Installment__r?.Milestone_Completion_Date__c,
+                ps.Payment_Scheme_Installment__r?.Payment_Schedule_Master__r);
+            item.PaymentScheduleMasterId =ps.Payment_Scheme_Installment__r?.Payment_Schedule_Master__c;
+            item.PaymentScheduleMasterName =  milestoneName(ps);
 
             Decimal totalOutstanding = 0;
             Decimal totalInterest = 0;
@@ -307,8 +324,8 @@ public with sharing class OpportunityPaymentScheduleController {
                         if (previousPS.Total_Due_Amounts__c != null) {
                             totalOutstanding += previousPS.Total_Due_Amounts__c;
                         }
-                        if ( previousPS.Late_Interest_Amount__c != null && previousPS.Late_Interest_Amount__c != 0 && previousPS.Total_Due_Amount__c != null && previousPS.Total_Due_Amount__c != 0) {
-                            totalInterest += previousPS.Late_Interest_Amount__c;
+                        if ( previousPS.Interest_Balance__c != null && previousPS.Interest_Balance__c != 0 && previousPS.Total_Due_Amount__c != null && previousPS.Total_Due_Amount__c != 0) {
+                            totalInterest += previousPS.Interest_Balance__c;
                         }
                     }
                 }
@@ -358,9 +375,8 @@ public with sharing class OpportunityPaymentScheduleController {
             FROM Payment_Schedule__c
             WHERE Demand_Letter_Sent__c = true
             AND First_Reminder_Sent_Date__c = null
-            AND Payment_Scheme_Installment__c != null
+            AND (Schedule_Type__c = 'Customization' OR Payment_Scheme_Installment__c != null)
             AND Opportunity__r.StageName != 'Cancelled'
-            AND Payment_Scheme_Installment__r.Payment_Schedule_Master__c != null
             AND Opportunity__r.Project__c != null
             GROUP BY
                 Opportunity__r.Project__c,
@@ -426,4 +442,9 @@ public with sharing class OpportunityPaymentScheduleController {
         return options;
     }
 
+    /** Not cacheable, so the letter list can reload after a letter is sent. */
+    @AuraEnabled
+    public static List<PaymentScheduleWrapper> getFreshPaymentSchedules(Id opportunityId, Id projectId, Id paymentScheduleMasterId) {
+        return getEligiblePaymentSchedules(opportunityId, projectId, paymentScheduleMasterId);
+    }
 }

@@ -30,20 +30,22 @@
                 <div class="slds-box slds-m-top_medium">
                     <h3 class="slds-text-heading_small slds-m-bottom_x-small">Special payment plan for this booking</h3>
                     <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_small">
-                        Each installment names an SAP milestone (the Sales Order sends its number). Give a Demand Date to
-                        fix when the installment is demanded; leave it blank to demand it when SAP completes the milestone.
-                        It is due after the milestone's demand window. A plan with any Demand Date is a special plan and is
-                        collected into a virtual account.
+                        Enter the name of each installment and its Agreed Date: its calling letter can be sent from that date and it is due after the
+                        project's allowed days. Tick Late interest if it is charged when paid late. To tie an installment to an SAP milestone instead, pick the milestone; without an Agreed
+                        Date it is demanded when SAP completes it. A plan with any Agreed Date is a special plan and is collected
+                        into a virtual account.
                     </p>
                     <lightning-input label="Plan Name" value={planName} onchange={handlePlanName} max-length="80"></lightning-input>
                     <table class="slds-table slds-table_cell-buffer slds-table_bordered slds-m-top_small">
                         <thead>
                             <tr>
                                 <th>#</th>
-                                <th>Milestone</th>
+                                <th>Installment Name</th>
+                                <th>Milestone (optional)</th>
                                 <th>%</th>
-                                <th>Display Order</th>
-                                <th>Demand Date</th>
+                                <th>Order</th>
+                                <th>Agreed Date</th>
+                                <th>Late interest</th>
                                 <th></th>
                             </tr>
                         </thead>
@@ -51,6 +53,11 @@
                             <template for:each={planRows} for:item="row">
                                 <tr key={row.key}>
                                     <td>{row.number}</td>
+                                    <td>
+                                        <lightning-input variant="label-hidden" label="Installment Name" max-length="80"
+                                            value={row.name} data-key={row.key} data-field="name"
+                                            onchange={handleRowChange}></lightning-input>
+                                    </td>
                                     <td>
                                         <lightning-combobox variant="label-hidden" label="Milestone" options={milestoneOptions}
                                             value={row.milestoneId} data-key={row.key} data-field="milestoneId"
@@ -67,8 +74,13 @@
                                             onchange={handleRowChange}></lightning-input>
                                     </td>
                                     <td>
-                                        <lightning-input variant="label-hidden" label="Demand Date" type="date"
+                                        <lightning-input variant="label-hidden" label="Agreed Date" type="date"
                                             value={row.dueDate} data-key={row.key} data-field="dueDate"
+                                            onchange={handleRowChange}></lightning-input>
+                                    </td>
+                                    <td>
+                                        <lightning-input variant="label-hidden" label="Apply late interest" type="checkbox"
+                                            checked={row.lateInterest} disabled={row.hasMilestone} data-key={row.key} data-field="lateInterest"
                                             onchange={handleRowChange}></lightning-input>
                                     </td>
                                     <td>
@@ -156,19 +168,31 @@
 
             <div class="slds-grid slds-wrap slds-m-top_medium">
                 <div class="slds-col slds-size_1-of-1 slds-large-size_1-of-2 slds-p-right_small">
-                    <template if:true={specialDiscount}>
-                        <div class="styled-container">
-                            <div class="styled-text"><b>Special Discount Applied</b>: {specialDiscountName} ({specialDiscountLabel})</div>
-                            <div class="slds-text-color_weak slds-text-body_small">Approved for this unit, so no other discount can be added.</div>
-                        </div>
-                    </template>
                     <template if:true={showDiscountChoice}>
                         <div class="styled-container">
                             <lightning-radio-group name="discountApplicable" label="Is discount applicable on this?"
-                                options={discountOptions} value={discountApplicable} type="radio"
+                                options={discountOptions} value={discountApplicable} type="radio" class="slds-size_1-of-1"
                                 onchange={handleDiscountApplicable}></lightning-radio-group>
                             <template if:true={isDiscountApplicable}>
-                                <div class="slds-grid slds-gutters slds-m-top_small">
+                                <fieldset class="slds-form-element slds-size_1-of-1">
+                                    <legend class="slds-form-element__legend slds-form-element__label">Discount type</legend>
+                                    <div class="slds-form-element__control">
+                                        <template for:each={discountTypes} for:item="t">
+                                            <div key={t.key} class="slds-radio slds-m-bottom_xx-small">
+                                                <input type="radio" name="discountType" id={t.key} value={t.value} checked={t.checked}
+                                                    disabled={t.disabled} onchange={handleDiscountType} />
+                                                <label class="slds-radio__label" for={t.key}>
+                                                    <span class="slds-radio_faux"></span>
+                                                    <span class="slds-form-element__label">{t.label}</span>
+                                                </label>
+                                                <div class="slds-text-body_small slds-text-color_weak slds-p-left_large">{t.note}</div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </fieldset>
+                            </template>
+                            <template if:true={isOnSpot}>
+                                <div class="slds-grid slds-gutters">
                                     <div class="slds-col">
                                         <lightning-input type="number" label="Discount Amount" value={discountAmount} min="0"
                                             max={unitNet} step="0.01" onchange={handleDiscountAmountChange}></lightning-input>
@@ -190,7 +214,54 @@
                     </template>
                     <div class="styled-text">Total Tax: <b>{formattedTax}</b></div>
                     <div class="styled-text">Total Inclusive of Taxes: <b>{formattedTotal}</b></div>
+                    <template lwc:if={hasCustomizations}>
+                        <div class="styled-text">Customization (separate tranches): <b>{formattedCustomization}</b></div>
+                    </template>
                 </div>
+            </div>
+            <div class="styled-container slds-m-top_medium">
+                <div class="slds-grid slds-grid_align-spread slds-grid_vertical-align-center">
+                    <h3 class="slds-text-heading_small">Customizations</h3>
+                    <lightning-button label="Add Customization" icon-name="utility:add" onclick={addCustomization}></lightning-button>
+                </div>
+                <p class="slds-text-body_small slds-text-color_weak slds-m-top_xx-small">
+                    Each customization becomes its own tranche when the cost sheet is finalised, called from its own agreed date. It is not
+                    part of the price the payment plan splits.
+                </p>
+                <template for:each={customizationRows} for:item="c">
+                    <div key={c.key} class="slds-box slds-box_x-small slds-m-top_small">
+                        <div class="slds-grid slds-grid_align-spread slds-grid_vertical-align-center slds-m-bottom_x-small">
+                            <b>{c.title}</b>
+                            <span>Total with tax: <b>{c.total}</b>
+                                <lightning-button-icon class="slds-m-left_small" icon-name="utility:delete" alternative-text="Remove customization"
+                                    data-key={c.key} onclick={removeCustomization}></lightning-button-icon></span>
+                        </div>
+                        <div class="slds-grid slds-gutters slds-wrap">
+                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3 slds-m-bottom_x-small">
+                                    <lightning-input label="Name" type="text" max-length="80" required data-customization data-key={c.key}
+                                        data-field="name" value={c.name} onchange={handleCustomizationChange}></lightning-input>
+                                </div>
+                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3 slds-m-bottom_x-small">
+                                    <lightning-input label="Amount (excluding tax)" type="number" step="0.01" min="0.01" required data-customization data-key={c.key}
+                                        data-field="amount" value={c.amount} onchange={handleCustomizationChange}></lightning-input>
+                                </div>
+                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3 slds-m-bottom_x-small">
+                                    <lightning-input label="Tax %" type="number" step="0.01" min="0" max="100" data-customization data-key={c.key}
+                                        data-field="taxPercent" value={c.taxPercent} onchange={handleCustomizationChange}></lightning-input>
+                                </div>
+                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3 slds-m-bottom_x-small">
+                                    <lightning-input label="Agreed Date" type="date" required data-customization data-key={c.key}
+                                        data-field="agreedDate" value={c.agreedDate} onchange={handleCustomizationChange}></lightning-input>
+                                </div>
+                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3 slds-m-bottom_x-small">
+                                    <lightning-input label="Apply late interest" type="checkbox" checked={c.lateInterest} data-key={c.key}
+                                        data-field="lateInterest" onchange={handleCustomizationChange}></lightning-input>
+                                </div>
+                        </div>
+                        <lightning-textarea label="Description" max-length="5000" value={c.description} data-key={c.key}
+                            data-field="description" onchange={handleCustomizationChange}></lightning-textarea>
+                    </div>
+                </template>
             </div>
             <template lwc:if={isRevision}>
                 <div class="slds-m-top_medium">

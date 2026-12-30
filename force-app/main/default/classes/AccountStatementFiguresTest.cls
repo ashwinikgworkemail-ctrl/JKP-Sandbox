@@ -14,7 +14,7 @@ private class AccountStatementFiguresTest {
 
         Opportunity booking = new Opportunity(Name = 'Statement Booking', AccountId = buyer.Id,
             StageName = 'Offer Letter and Deposit Collection', CloseDate = Date.today().addMonths(3),
-            Total_Amount_Including_Tax__c = 1000000, Addition_Car_Park_Cost__c = 50000, Customization_Cost__c = 30000);
+            Total_Amount_Including_Tax__c = 1000000, Addition_Car_Park_Cost__c = 50000);
         Opportunity otherBooking = new Opportunity(Name = 'Statement Other Booking', AccountId = buyer.Id,
             StageName = 'Offer Letter and Deposit Collection', CloseDate = Date.today().addMonths(3));
         insert new List<Opportunity>{ booking, otherBooking };
@@ -24,7 +24,8 @@ private class AccountStatementFiguresTest {
         insert new List<Payment_Schedule__c>{
             first,
             installment(booking, 'Second Installment', 2, 100000, 0, true),
-            installment(booking, 'Upon Completion', 3, 680000, 0, false)
+            installment(booking, 'Upon Completion', 3, 680000, 0, false),
+            customization(booking, 30000)
         };
         insert new Late_Interest__c(Payment_Schedule__c = first.Id, Opportunity__c = booking.Id,
             Late_Interest_Amount__c = 5000, Late_Interest_Date__c = Date.newInstance(2026, 8, 1));
@@ -39,7 +40,7 @@ private class AccountStatementFiguresTest {
             // SAP's bill of the deposits is not a payment
             line(booking, buyer, 'DR', 'DEPOSIT', 320000, null, null, Date.newInstance(2026, 5, 1), false),
             line(booking, buyer, 'DZ', 'INTEREST', 2000, null, null, Date.newInstance(2026, 8, 10), false),
-            line(booking, buyer, 'DZ', 'CUSTOMIZE', 12000, null, null, Date.newInstance(2026, 7, 15), false),
+            line(booking, buyer, 'DZ', 'CUSTOMIZ', 12000, null, null, Date.newInstance(2026, 7, 15), false),
             line(booking, buyer, 'DR', 'UTILITY', 8000, null, null, Date.newInstance(2026, 9, 1), false),
             line(booking, buyer, 'DZ', 'UTILITY', 5000, null, null, Date.newInstance(2026, 9, 9), false),
             // None of these count: reversed, another booking's, another customer's
@@ -56,6 +57,13 @@ private class AccountStatementFiguresTest {
             Demand_Letter_Sent__c = demanded);
     }
 
+    // Its demand letter went out too, but it is billed as customization, not as an installment
+    private static Payment_Schedule__c customization(Opportunity booking, Decimal cost) {
+        Payment_Schedule__c tranche = installment(booking, 'Customization', 4, cost, 0, true);
+        tranche.Schedule_Type__c = 'Customization';
+        return tranche;
+    }
+
     private static SAP_Receipt__c line(Opportunity booking, Account customer, String documentType, String transactionType,
             Decimal amount, Decimal exchangeRate, Decimal localAmount, Date onDate, Boolean reversed) {
         return new SAP_Receipt__c(Opportunity__c = booking.Id, Customer__c = customer.Id, Document_Type__c = documentType,
@@ -66,7 +74,7 @@ private class AccountStatementFiguresTest {
     private static Opportunity booking() {
         return [
             SELECT Id, AccountId, Total_Amount_Including_Tax__c, Addition_Car_Park_Cost__c, Total_Interest_Accumulated__c,
-                   Customization_Cost__c
+                   Total_Customization_Cost__c
             FROM Opportunity WHERE Name = 'Statement Booking'
         ];
     }
@@ -85,6 +93,7 @@ private class AccountStatementFiguresTest {
         Assert.areEqual(5000, figures.interestAccumulated);
         Assert.areEqual(2000, figures.interestPaid);
         Assert.areEqual(12000, figures.customizationPaid);
+        Assert.areEqual(30000, figures.customizationCost, 'The customization tranche.');
         Assert.areEqual(10000 + 3000 + 18000, figures.totalPayable(), 'Balance, interest and customization still to pay.');
         Assert.areEqual('DEPOSIT', figures.depositLabel);
 

@@ -215,6 +215,8 @@ public without sharing class OpportunityDepositStage {
     // ====================================================================================
     public class LetterState {
         @AuraEnabled public Boolean issued;
+        /** The letter went to the customer. Issued but not sent, it can be generated again. */
+        @AuraEnabled public Boolean sent;
         @AuraEnabled public Date issuedOn;
         @AuraEnabled public Date depositDueDate;
         @AuraEnabled public String accountType;
@@ -231,22 +233,25 @@ public without sharing class OpportunityDepositStage {
         Cost_Sheet__c sheet = finalisedCostSheet(opp.Id);
         LetterState s = new LetterState();
         s.issued = opp.Offer_Letter_Issued_Date__c != null;
+        s.sent = opp.Offer_Letter_Sent__c == true;
         s.issuedOn = opp.Offer_Letter_Issued_Date__c;
         s.depositDueDate = opp.Deposit_Due_Date__c;
         s.accountType = opp.Collection_Account_Type__c;
         s.accountLabel = accountLabel(opp, escrow);
         s.costSheetName = sheet == null ? null : sheet.Name;
-        s.blockers = s.issued ? new List<String>() : blockers(opp, escrow, sheet);
+        s.blockers = s.issued && s.sent ? new List<String>() : blockers(opp, escrow, sheet);
         return s;
     }
 
     /**
      * Generates THE offer letter, for the finalised cost sheet: it starts the deposit clock and
-     * books the unit. Once only. If the letter cannot be started, nothing of this is kept.
+     * books the unit. Once only, unless it never reached the customer (the generation failed or the screen was
+     * closed before Send): then it is generated again and the deposit window starts from the new letter.
+     * If the letter cannot be started, nothing of this is kept.
      */
     public static DocGenController.GenerateResult issueOfferLetter(Id oppId) {
         Opportunity opp = loadOpp(oppId);
-        if (opp.Offer_Letter_Issued_Date__c != null) {
+        if (opp.Offer_Letter_Issued_Date__c != null && opp.Offer_Letter_Sent__c == true) {
             throw new DepositException('The offer letter was already issued on '
                 + opp.Offer_Letter_Issued_Date__c.format() + ' and is in this booking\'s files.');
         }
@@ -560,7 +565,7 @@ public without sharing class OpportunityDepositStage {
         Map<Id, Decimal> bookingAmount = new Map<Id, Decimal>();
         for (Payment_Schedule__c row : [
             SELECT Opportunity__c, Total_Amount_Inclusive_Of_Tax__c FROM Payment_Schedule__c
-            WHERE Opportunity__c IN :oppIds
+            WHERE Opportunity__c IN :oppIds AND Schedule_Type__c != 'Customization'
             WITH SYSTEM_MODE
             ORDER BY Opportunity__c, Installment_Sequence__c ASC NULLS LAST, CreatedDate ASC
         ]) {
@@ -1192,7 +1197,7 @@ public without sharing class OpportunityDepositStage {
             SELECT Id, Name, StageName, CurrencyIsoCode, Project__c, Project__r.Name,
                    Project__r.Deposit_Collection_Threshold__c, Bank_Detail__c, Bank_Detail__r.Name,
                    Bank_Detail__r.Account_Number__c, Collection_Account_Type__c, Offer_Letter_Issued_Date__c,
-                   Deposit_Due_Date__c, Number_Of_Extension__c, Unit__c, OwnerId, Sales_Member__c
+                   Deposit_Due_Date__c, Number_Of_Extension__c, Unit__c, OwnerId, Sales_Member__c, Offer_Letter_Sent__c
             FROM Opportunity WHERE Id = :oppId WITH SYSTEM_MODE LIMIT 1
         ];
         if (found.isEmpty()) {

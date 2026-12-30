@@ -12,7 +12,9 @@
  *
  * Links, all matched regardless of case:
  *  - customerCode  -> Account.SAP_Customer_Code__c (required)
- *  - reference     -> the material code: Unit__c.Material_Code__c, else Parking__c.Material_Code__c (required)
+ *  - material code -> Unit__c.Material_Code__c, else Parking__c.Material_Code__c (required). It is the reference;
+ *                     utility, ACT, insurance and facility booking lines may carry it in the assignment
+ *                     instead, with the building management invoice number (or nothing) in the reference.
  *  - companyCode   -> not in the line: the company code the lines were asked for
  *  - assignment    -> Opportunity.SAP_Sales_Order_No__c. Utility, ACT, insurance and facility
  *                     booking lines carry the building management invoice number there instead.
@@ -28,8 +30,8 @@ public without sharing class SAP_Receipts {
 
     /** Lines that change the booking's payment schedule, so they must find the booking. */
     private static final Set<String> BOOKING_TRANSACTION_TYPES = new Set<String>{ 'DEPOSIT', 'REFUND' };
-    /** SAP cuts Ref 1 to 12 characters; the picklist keeps the full word. */
-    private static final Map<String, String> TRANSACTION_TYPE_ALIASES = new Map<String, String>{ 'CUSTOMIZ' => 'CUSTOMIZE' };
+    /** The picklist keeps SAP's own CUSTOMIZ, also if a line comes with the full word. */
+    private static final Map<String, String> TRANSACTION_TYPE_ALIASES = new Map<String, String>{ 'CUSTOMIZE' => 'CUSTOMIZ' };
 
     /** One line of SAP's answer. The JSON names SAP is asked to send are in read(). */
     public class Line {
@@ -215,8 +217,11 @@ public without sharing class SAP_Receipts {
                 earlier.succeed('Skipped: a later line for the same document was saved instead.', null);
             }
             customerCodes.add(key(line.customerCode));
-            materialCodes.add(key(line.reference));
+            if (line.reference != null) {
+                materialCodes.add(key(line.reference));
+            }
             if (line.assignment != null) {
+                materialCodes.add(key(line.assignment));
                 salesOrders.add(key(line.assignment));
             }
             documentNos.add(key(line.documentNo));
@@ -266,14 +271,19 @@ public without sharing class SAP_Receipts {
                 result.fail('Customer ' + line.customerCode + ' is not in Salesforce (no Account with this SAP Customer Code).', null);
                 continue;
             }
-            Id unitId = units.get(key(line.reference));
-            List<Id> parkingIds = parkings.get(key(line.reference));
+            String material = line.reference;
+            if (!units.containsKey(key(material)) && !parkings.containsKey(key(material)) && line.assignment != null
+                    && (units.containsKey(key(line.assignment)) || parkings.containsKey(key(line.assignment)))) {
+                material = line.assignment;
+            }
+            Id unitId = units.get(key(material));
+            List<Id> parkingIds = parkings.get(key(material));
             if (unitId == null && parkingIds != null && parkingIds.size() > 1) {
-                result.fail('More than one Parking record has material code ' + line.reference + '.', null);
+                result.fail('More than one Parking record has material code ' + material + '.', null);
                 continue;
             }
             if (unitId == null && parkingIds == null) {
-                result.fail('Material ' + line.reference + ' is not in Salesforce (no Unit with this SAP Code and no Parking with this Material Code).', null);
+                result.fail('Material ' + (material == null ? line.assignment : material) + ' is not in Salesforce (no Unit with this SAP Code and no Parking with this Material Code).', null);
                 continue;
             }
             String transactionType = transactionType(line.ref1);
@@ -291,7 +301,7 @@ public without sharing class SAP_Receipts {
             if (bookingId == null) {
                 result.fail('No booking found: ' + (line.assignment == null ? 'no Assignment' : 'Assignment ' + line.assignment + ' is not an SAP Sales Order No')
                     + ', and customer ' + line.customerCode + ' has no booking of ' + (unitId != null ? 'unit ' : 'a car park in the project of ')
-                    + line.reference + '.', null);
+                    + material + '.', null);
                 continue;
             }
 
@@ -379,8 +389,8 @@ public without sharing class SAP_Receipts {
         if (line.customerCode == null) {
             return 'customerCode is required.';
         }
-        if (line.reference == null) {
-            return 'reference (material code) is required.';
+        if (line.reference == null && line.assignment == null) {
+            return 'The material code is required, in reference or assignment.';
         }
         if (line.amount == null) {
             return 'amountInDocumentCurrency is required.';

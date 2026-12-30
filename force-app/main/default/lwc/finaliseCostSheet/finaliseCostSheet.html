@@ -51,7 +51,7 @@
                         <thead>
                             <tr><th>No.</th><th>Installment</th><th class="num">Installment (%)</th><th class="num">Agr. Value</th>
                                 <th class="num">Tax Amount</th><th class="num">Oth. Charges</th><th class="num">Oth. Tax Amount</th>
-                                <th>Demand Date</th><th>Due Date</th></tr>
+                                <th>Completion Date</th><th>Agreed Date</th><th>Demand Date</th><th>Due Date</th></tr>
                         </thead>
                         <tbody>
                             <template for:each={paymentSchedules} for:item="schedule">
@@ -63,6 +63,8 @@
                                     <td class="num">{schedule.Tax_Amount__c}</td>
                                     <td class="num">{schedule.Other_Charges__c}</td>
                                     <td class="num">{schedule.Other_Tax_Amount__c}</td>
+                                    <td>{schedule.Milestone_Completion_Date__c}</td>
+                                    <td>{schedule.Agreed_Date__c}</td>
                                     <td>{schedule.Pay_Date__c}</td>
                                     <td>{schedule.Due_Date__c}</td>
                                 </tr>
@@ -71,10 +73,27 @@
                         <tfoot>
                             <tr><td></td><td>TOTAL</td><td class="num">{installment}</td><td class="num">{totalsDisplay.agreementValue}</td>
                                 <td class="num">{totalsDisplay.taxAmount}</td><td class="num">{totalsDisplay.otherCharges}</td><td class="num">{totalsDisplay.otherTaxAmount}</td>
-                                <td></td><td></td></tr>
+                                <td></td><td></td><td></td><td></td></tr>
                         </tfoot>
                     </table>
                 </div>
+                <template lwc:if={hasCustomizations}>
+                    <p class="slds-m-top_medium slds-m-bottom_x-small"><b>Customizations</b>: a separate tranche is created for each</p>
+                    <div class="table-wrapper">
+                        <table class="data-table">
+                            <thead>
+                                <tr><th>Customization</th><th class="num">Amount</th><th class="num">Tax Amount</th><th class="num">Total</th>
+                                    <th>Agreed Date</th><th>Late Interest</th></tr>
+                            </thead>
+                            <tbody>
+                                <template for:each={customizations} for:item="c">
+                                    <tr key={c.id}><td>{c.name}</td><td class="num">{c.amount}</td><td class="num">{c.tax}</td>
+                                        <td class="num">{c.total}</td><td>{c.agreedDate}</td><td>{c.lateInterest}</td></tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </template>
             </div>
             <div class="form-section">
                 <div class="section-title-row">

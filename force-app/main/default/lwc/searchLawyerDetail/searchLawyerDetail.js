@@ -54,14 +54,17 @@ export default class SearchLawyerDetail extends LightningElement {
         return !this.hidePreviewButton;
     }
 
+    handleInputTap() {
+        clearTimeout(this._debounceTimer);
+        this.fetchLawyers();
+    }
+
     handleSearch(event) {
         this.searchKey = event.target.value;
         clearTimeout(this._debounceTimer);
 
-        if (this.searchKey.length < 2) {
-            this._requestId++;
-            this.lawyerList = [];
-            this.showResults = false;
+        if (this.searchKey.length == 0) {
+            this.fetchLawyers();
             return;
         }
         this._debounceTimer = setTimeout(() => this.fetchLawyers(), DEBOUNCE_MS);

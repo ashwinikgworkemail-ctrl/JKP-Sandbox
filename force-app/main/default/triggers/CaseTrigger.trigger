@@ -28,6 +28,10 @@ trigger CaseTrigger on Case (before insert, before update, after insert, after u
         CaseRecordTypeSync.reconcile(Trigger.new);
         // The customer, the booking and the owner - all three, in that order, in one place.
         Case_DeedOfAssignment.tagBeforeSave(Trigger.new, Trigger.oldMap);
+        // A DOA rejection is refused without the approver's comment (BRD DOA 06.4). Before update only.
+        if (Trigger.isUpdate) {
+            Case_DeedOfAssignment.requireRejectionComment(Trigger.new, Trigger.oldMap);
+        }
         // MUST stay after tagBeforeSave: the existing buyer's details come off the customer's
         // account (BRD DOA 02.2), and the tagging above is what puts that customer in place.
         CaseBuyerDetails.fillFromAccount(Trigger.new);

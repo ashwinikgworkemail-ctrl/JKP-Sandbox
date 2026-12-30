@@ -43,7 +43,7 @@ private class PaymentScheduleMasterTriggerHandlerTest {
     }
 
     private static Payment_Schedule__c reload(Payment_Schedule__c schedule) {
-        return [SELECT Milestone_Completion_Date__c, Pay_Date__c, Due_Date__c FROM Payment_Schedule__c WHERE Id = :schedule.Id];
+        return [SELECT Milestone_Completion_Date__c, Agreed_Date__c, Pay_Date__c, Due_Date__c FROM Payment_Schedule__c WHERE Id = :schedule.Id];
     }
 
     @IsTest
@@ -56,13 +56,15 @@ private class PaymentScheduleMasterTriggerHandlerTest {
 
         Payment_Schedule__c standard = reload(sale.standard);
         Assert.areEqual(completed, standard.Milestone_Completion_Date__c);
-        Assert.areEqual(completed, standard.Pay_Date__c, 'A standard plan is demanded when the milestone completes.');
-        Assert.areEqual(completed.addDays(7), standard.Due_Date__c, 'Demand date plus the 7-day window.');
+        Assert.isNull(standard.Pay_Date__c, 'A standard plan is demanded when its calling letter is sent too.');
+        Assert.isNull(standard.Agreed_Date__c);
+        Assert.areEqual(completed.addDays(7), standard.Due_Date__c, 'Completion date plus the 7-day window.');
 
         Payment_Schedule__c special = reload(sale.special);
         Assert.areEqual(completed, special.Milestone_Completion_Date__c, 'The milestone date is always SAP\'s.');
-        Assert.areEqual(specialDate, special.Pay_Date__c, 'A special plan is demanded on the date it gave.');
-        Assert.areEqual(specialDate.addDays(7), special.Due_Date__c, 'Its demand date plus the window.');
+        Assert.areEqual(specialDate, special.Agreed_Date__c, 'A special plan works from the date it gave.');
+        Assert.isNull(special.Pay_Date__c, 'It is demanded when its calling letter is sent.');
+        Assert.areEqual(specialDate.addDays(7), special.Due_Date__c, 'Its agreed date plus the window.');
     }
 
     @IsTest
@@ -92,8 +94,8 @@ private class PaymentScheduleMasterTriggerHandlerTest {
         Assert.areEqual(Date.newInstance(2027, 3, 15), fromMilestone.Due_Date__c);
         PaymentScheduleMasterTriggerHandler.applyMilestoneDate(fromSpecialPlan, Date.newInstance(2027, 1, 1), master);
         Assert.areEqual(Date.newInstance(2027, 3, 1), fromSpecialPlan.Milestone_Completion_Date__c);
-        Assert.areEqual(Date.newInstance(2027, 1, 1), fromSpecialPlan.Pay_Date__c, 'The demand date the plan gave.');
-        Assert.areEqual(Date.newInstance(2027, 1, 15), fromSpecialPlan.Due_Date__c, 'Demand date plus the 14-day window.');
+        Assert.areEqual(Date.newInstance(2027, 1, 1), fromSpecialPlan.Agreed_Date__c, 'The date the plan gave.');
+        Assert.areEqual(Date.newInstance(2027, 1, 15), fromSpecialPlan.Due_Date__c, 'Agreed date plus the 14-day window.');
         Assert.isFalse(PaymentScheduleMasterTriggerHandler.applyMilestoneDate(fromMilestone, null, master), 'Nothing changed.');
         PaymentScheduleMasterTriggerHandler.applyMilestoneDate(fromMilestone, null, null);
         Assert.isNull(fromMilestone.Due_Date__c);

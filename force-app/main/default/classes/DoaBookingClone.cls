@@ -197,9 +197,14 @@ public without sharing class DoaBookingClone implements Queueable {
      *
      * Checked against an administrator's own isCreateable() on Opportunity and all ten cloned
      * objects: an exact match, so nothing is carried that the platform would refuse.
+     *
+     * A UNIQUE field is never copied either: its value can sit on one record only, so the copy is
+     * refused as a duplicate and the whole signing rolls back. That is what stopped every Signing on a
+     * booking SAP had already given a Sales Order No. (SAP_Sales_Order_No__c, QA 2026-12-28). The
+     * new booking starts without it; the outgoing booking keeps its own.
      */
     public static Boolean copyable(Schema.DescribeFieldResult d) {
-        return !d.isAutoNumber() && !d.isCalculated()
+        return !d.isAutoNumber() && !d.isCalculated() && !d.isUnique()
             && !NOT_WRITABLE.contains(d.getName().toLowerCase());
     }
 

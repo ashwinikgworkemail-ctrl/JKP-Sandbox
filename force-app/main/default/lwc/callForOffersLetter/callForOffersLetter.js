@@ -71,7 +71,8 @@ export default class CallForOffersLetter extends LightningElement {
             if (!this.isConnected) return;
             this.isLoading = false;
             if (this.hasBlockers) return;
-            if (this.state.issued) {
+            // Issued but never sent (closed before Send, or the generation failed): generate it again
+            if (this.state.issued && this.state.sent) {
                 this.alreadyIssued = true;
                 return;
             }

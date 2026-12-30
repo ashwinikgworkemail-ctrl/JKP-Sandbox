@@ -208,6 +208,66 @@ public with sharing class VplLetterController {
                 throw new AuraHandledException(errorMessage);
             }
         }
+
+        sendQcSiteVisitNotification(qc);
+    }
+
+    private static void sendQcSiteVisitNotification(QC_Request__c qc) {
+        Set<String> recipientIds = new Set<String>();
+
+        Id csMemberId = qc.CS_Member__c != null
+            ? qc.CS_Member__c
+            : (qc.Opportunity__r != null ? qc.Opportunity__r.CS_Member__c : null);
+
+        if (csMemberId != null) {
+            recipientIds.add(String.valueOf(csMemberId));
+        }
+        if (qc.Inspection_Engineer__c != null) {
+            recipientIds.add(String.valueOf(qc.Inspection_Engineer__c));
+        }
+
+        if (recipientIds.isEmpty()) {
+            return;
+        }
+
+        List<CustomNotificationType> notificationTypes = [
+            SELECT Id
+            FROM CustomNotificationType
+            WHERE DeveloperName = 'QC_Site_Visit_Notification_Reminder'
+            WITH SYSTEM_MODE
+            LIMIT 1
+        ];
+
+        if (notificationTypes.isEmpty()) {
+            System.debug(LoggingLevel.ERROR,
+                'QC_Site_Visit_Notification_Reminder custom notification type was not found.');
+            return;
+        }
+
+        Messaging.CustomNotification notification =
+            new Messaging.CustomNotification();
+        notification.setNotificationTypeId(notificationTypes[0].Id);
+        notification.setTargetId(qc.Id);
+        notification.setTitle('QC Site Visit Notification & Reminder');
+        notification.setBody(
+            'External QC Site Visit has been initiated for Project '
+            + projectName(qc)
+            + ', Unit '
+            + unitName(qc)
+            + '. Please coordinate with the concerned team and ensure the site is ready for inspection.'
+        );
+        notification.send(recipientIds);
+    }
+
+    private static String projectName(QC_Request__c qc) {
+        return qc.Opportunity__r != null &&
+            qc.Opportunity__r.Project__r != null
+            ? qc.Opportunity__r.Project__r.Name
+            : '';
+    }
+
+    private static String unitName(QC_Request__c qc) {
+        return qc.Unit__r != null ? qc.Unit__r.Name : '';
     }
 
     private static String escapeHtml(String value) {

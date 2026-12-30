@@ -289,7 +289,8 @@ private class OpportunitySalesFlowTest {
         close(confirm);
         OpportunitySalesFlow.FINANCE_BYPASS_FOR_TEST = false;
 
-        insert new SAP_Receipt__c(Name = 'SAP-1', Opportunity__c = oppId, Amount__c = 4000, Document_Type__c = 'DZ');
+        insert new SAP_Receipt__c(Name = 'SAP-1', Opportunity__c = oppId, Amount__c = 4000, Document_Type__c = 'DZ',
+            Transaction_type__c = 'DEPOSIT');
         Test.stopTest();
 
         System.assertEquals(1, tasks(OpportunitySalesFlow.TASK_SCHEDULE_SIGN).size(),
@@ -370,6 +371,10 @@ private class OpportunitySalesFlowTest {
 
         o.SPA_Signed_Date__c = Date.today();
         update o;
+        refused = closeExpectingError(openTask(OpportunitySalesFlow.TASK_SIGN_UPLOAD));
+        System.assert(refused.contains('upload the signed SPA'), refused);
+
+        addSignedSpa(o.Id);
         close(openTask(OpportunitySalesFlow.TASK_SIGN_UPLOAD));
         Test.stopTest();
 
@@ -378,18 +383,39 @@ private class OpportunitySalesFlowTest {
         System.assertEquals(true, after.SPA_Signed__c);
     }
 
+    /** The signed SPA in the booking's Property Documents. */
+    private static void addSignedSpa(Id oppId) {
+        Document__c folder = new Document__c(Name = 'Property Documents', Opportunity__c = oppId, Document_Id__c = 'FOLDER-1');
+        insert folder;
+        insert new Sub_Document__c(Name = 'Signed SPA.pdf', Document__c = folder.Id, Item_Id__c = 'ITEM-1');
+    }
+
     @isTest
-    static void escrowBookingNeedsTheEscrowSignedDate() {
+    static void anEscrowBookingNeedsOnlyTheSpaSignedDate() {
         setStage(OpportunitySalesFlow.STAGE_SPA_SIGNING);
         Opportunity o = opp();
         insert new Escrow_Account__c(Name = 'ESC-2', Opportunity__c = o.Id, Status__c = true);
-        o.SPA_Signed_Date__c = Date.today();
-        update o;
+        SignedSpaEscrowController.SigningContext ctx = SignedSpaEscrowController.getSigningContext(o.Id);
+        Assert.isTrue(ctx.hasOpenTask);
+        Assert.isNull(ctx.spaSignedDate);
+        Assert.isNull(ctx.folderId, 'No Property Documents folder yet.');
+        addSignedSpa(o.Id);
+        ctx = SignedSpaEscrowController.getSigningContext(o.Id);
+        Assert.isNotNull(ctx.folderId);
+        Assert.areEqual('Signed SPA', ctx.fileName);
+        Assert.areEqual('Signed SPA.pdf', ctx.signedFile);
 
         Test.startTest();
-        String refused = closeExpectingError(openTask(OpportunitySalesFlow.TASK_SIGN_UPLOAD));
+        try {
+            SignedSpaEscrowController.updateSignedDates(o.Id, Date.today().addDays(3));
+            Assert.fail('A future SPA Signed Date is refused.');
+        } catch (AuraHandledException expected) {
+            Assert.isNull([SELECT SPA_Signed_Date__c FROM Opportunity WHERE Id = :o.Id].SPA_Signed_Date__c, 'Nothing saved.');
+        }
+        SignedSpaEscrowController.updateSignedDates(o.Id, Date.today());
         Test.stopTest();
-        System.assert(refused.contains('Escrow Signed Date'), refused);
+        Assert.areEqual(OpportunitySalesFlow.STAGE_TRANCHE, opp().StageName, 'The SPA is the only agreement signed.');
+        Assert.isTrue(opp().SPA_Signed__c);
     }
 
     @isTest

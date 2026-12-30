@@ -1,5 +1,5 @@
 <template>
-    <c-jkp-action-shell heading="SPA Signing and Upload" subtitle="Record the signed dates (SW 28)" busy={busy}>
+    <c-jkp-action-shell heading="SPA Signing and Upload" subtitle="Upload the signed SPA and record the signed date (SW 28)" busy={busy}>
         <div class="form-section">
             <div class="section-title-row">
                 <div class="section-heading"><span class="step-badge">1</span><span>SPA</span></div>
@@ -11,8 +11,15 @@
             <div class="upload-box">
                 <div class="upload-header">
                     <lightning-icon icon-name="utility:upload" size="x-small"></lightning-icon>
-                    <span>Signed SPA Document</span>
+                    <span>Signed SPA (PDF, JPG or PNG)</span>
                 </div>
+                <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_x-small">Saved in Property Documents as Signed SPA.</p>
+                <template lwc:if={showSignedFile}>
+                    <div class="file-selected">
+                        <lightning-icon icon-name="utility:check" size="x-small"></lightning-icon>
+                        <span>Already saved: {signedFile}</span>
+                    </div>
+                </template>
                 <template lwc:if={spaFileName}>
                     <div class="file-selected">
                         <lightning-icon icon-name="doctype:pdf" size="small"></lightning-icon>
@@ -20,38 +27,13 @@
                         <lightning-button-icon icon-name="utility:close" alternative-text="Remove" title="Remove" onclick={removeSpaFile}></lightning-button-icon>
                     </div>
                 </template>
-                <lightning-button label="Upload SPA" icon-name="utility:upload" onclick={handleSpaUpload}></lightning-button>
-                <input type="file" class="spa-file-input" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" onchange={handleSpaFileSelected}/>
+                <lightning-button label={uploadLabel} icon-name="utility:upload" onclick={handleSpaUpload}></lightning-button>
+                <input type="file" class="spa-file-input" accept=".pdf,.jpg,.jpeg,.png" onchange={handleSpaFileSelected}/>
+                <template lwc:if={uploading}>
+                    <lightning-progress-bar value={progress} size="small"></lightning-progress-bar>
+                </template>
             </div>
         </div>
-
-        <template lwc:if={withEscrow}>
-            <div class="form-section">
-                <div class="section-title-row">
-                    <div class="section-heading"><span class="step-badge">2</span><span>Escrow</span></div>
-                    <span class="section-hint">This booking has an escrow account</span>
-                </div>
-                <div class="field-grid">
-                    <lightning-input type="date" label="Escrow Signed Date" value={escrowSignedDate} onchange={handleEscrowDateChange} required>
-                    </lightning-input>
-                </div>
-                <div class="upload-box">
-                    <div class="upload-header">
-                        <lightning-icon icon-name="utility:upload" size="x-small"></lightning-icon>
-                        <span>Signed Escrow Document</span>
-                    </div>
-                    <template lwc:if={escrowFileName}>
-                        <div class="file-selected">
-                            <lightning-icon icon-name="doctype:pdf" size="small"></lightning-icon>
-                            <span>{escrowFileName}</span>
-                            <lightning-button-icon icon-name="utility:close" alternative-text="Remove" title="Remove" onclick={removeEscrowFile}></lightning-button-icon>
-                        </div>
-                    </template>
-                    <lightning-button label="Upload Escrow" icon-name="utility:upload" onclick={handleEscrowUpload}></lightning-button>
-                    <input type="file" class="escrow-file-input" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" onchange={handleEscrowFileSelected}/>
-                </div>
-            </div>
-        </template>
 
         <div slot="footer">
             <lightning-button label="Cancel" onclick={handleCancel} class="slds-m-right_x-small"></lightning-button>

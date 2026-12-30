@@ -282,6 +282,9 @@ export default class DoaNewBuyerDetails extends LightningElement {
 
     handleRefreshDocuments() { this.refreshDocuments(false); }
 
+    // A file was uploaded or deleted in the uploader below: re-read the checklist so Next follows it at once
+    handleFilesChange() { this.refreshDocuments(true); }
+
     /* ===================== HANDLERS ===================== */
 
     handleNameChange(e) { this.buyerName = e.target.value; }

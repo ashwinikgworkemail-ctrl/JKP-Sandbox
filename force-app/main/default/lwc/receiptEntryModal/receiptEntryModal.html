@@ -1,0 +1,14 @@
+<template>
+    <lightning-modal-header label="Generate Receipt"></lightning-modal-header>
+    <lightning-modal-body>
+        <c-receipt-entry-form opportunity-id={opportunityId} amount={amount} due-label={dueLabel}></c-receipt-entry-form>
+        <template lwc:if={errorMessage}>
+            <p class="slds-text-color_error slds-m-top_small" role="alert">{errorMessage}</p>
+        </template>
+    </lightning-modal-body>
+    <lightning-modal-footer>
+        <lightning-button label="Cancel" onclick={handleCancel} disabled={isSaving}></lightning-button>
+        <lightning-button class="slds-m-left_x-small" variant="brand" label="Save Receipt"
+            onclick={handleSave} disabled={isSaving}></lightning-button>
+    </lightning-modal-footer>
+</template>

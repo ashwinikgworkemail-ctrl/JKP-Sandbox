@@ -108,12 +108,12 @@ public with sharing class LeadTriggerHandler {
         }
         // A converted lead settles its customer for the channel partners; a CP lead approved as lost is closed
         if (isUpdate) {
-            // A referred lead hands its Referred By to the opportunity it became
-            LeadLogicController.copyReferredByToOpportunity(savedLeads, oldMap);
-            // The opportunity gets the lead's project, email, phone and lead type
+            // The opportunity gets the lead's email and phone, the account its email; the custom fields (project,
+            // lead type, customer type, referred by) come from the standard lead field mapping
             LeadLogicController.copyLeadFieldsToOpportunity(savedLeads, oldMap);
             LeadLogicController.stampSalesMemberOnOpportunity(savedLeads, oldMap);
             LeadLogicController.applyConversionRule(savedLeads, oldMap);
+            LeadLogicController.closeConvertedLeadTasks(savedLeads, oldMap);
             LeadLogicController.closeLeadsLostOnApproval(savedLeads, oldMap);
             // The agent who submitted a lead Direct Sales already had is told the approval's decision in the portal bell
             LeadLogicController.notifyChannelPartnerLeadDecisions(savedLeads, oldMap);

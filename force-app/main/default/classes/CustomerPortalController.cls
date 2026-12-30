@@ -1058,7 +1058,7 @@ public without sharing class CustomerPortalController {
         for (Opportunity booking : [
             SELECT Id, StageName, CurrencyIsoCode, SPA_Signed_Date__c, No_Of_Car_Parks__c,
                    Total_Amount_Including_Tax__c, Addition_Car_Park_Cost__c, Total_Value_Billed__c, Total_Amount_Paid__c,
-                   Total_Amount_Due__c, Customization_Cost__c, Total_Interest_Accumulated__c, Total_Payable__c,
+                   Total_Amount_Due__c, Total_Interest_Accumulated__c, Total_Payable__c,
                    Unit__c, Unit__r.Unit_Name_Code__c, Unit__r.Unit_Type__c, Unit__r.Super_Built_Up_Area_sq_ft__c,
                    Unit__r.Floor__r.Block__r.Name, Unit__r.Floor__r.Block__r.Project__r.Name, SAP_Sales_Order_No__c,
                    Project__c, Unit__r.Floor__r.Block__r.Project__c, Bank_Detail__c,
@@ -1200,8 +1200,12 @@ public without sharing class CustomerPortalController {
         @AuraEnabled public String name;
         @AuraEnabled public String address;
         @AuraEnabled public String unitNumber;
+        // The unit's block code, as the mobile app shows it next to the unit
+        @AuraEnabled public String block;
         @AuraEnabled public List<ConstructionImage> images;
-        @AuraEnabled public Integer progress; // 0-100
+        // The unit's own Construction Progress (0-100, up to 2 decimals), as the mobile app gets it; blank when
+        // nobody has filled it in
+        @AuraEnabled public Decimal progress;
         @AuraEnabled public List<ConstructionUpdate> updates;
     }
 
@@ -1223,92 +1227,130 @@ public without sharing class CustomerPortalController {
         return data;
     }
 
-    // The construction status of every project this customer has bought in: the project's own photos, its
-    // completion percentage, and each of its project updates with the photos and videos uploaded into that
-    // update's SharePoint folder (Sub Documents).
+    // The construction status the mobile app shows (API_ConstructionStatus and API_ConstructionStatusDetails, as the
+    // mobile team changed them on 2026-12-23): ONE CARD PER UNIT the customer has a booking on, whatever the booking's
+    // stage, counted once however many bookings point at it, and only in projects that already have a project update.
+    // Each card carries that unit's own Construction Progress, not the project's completion. Cards are in project
+    // name, then unit order. The project's photos, and each of its updates with the photos and videos uploaded into
+    // that update's SharePoint folder (Sub Documents), are shown on every unit card of that project.
     private static List<ConstructionProject> buildConstructionProjects() {
-        List<ConstructionProject> projects = new List<ConstructionProject>();
+        List<ConstructionProject> cards = new List<ConstructionProject>();
         Id accountId = getCurrentAccountId();
         if (accountId == null) {
-            return projects;
+            return cards;
         }
 
-        // Their projects, and the unit they hold in each
-        Map<Id, ConstructionProject> byProject = new Map<Id, ConstructionProject>();
-        Map<Id, Project__c> projectRecords = new Map<Id, Project__c>();
+        Set<Id> unitIds = new Set<Id>();
         for (Opportunity booking : [
-            SELECT Project__c, Project__r.Name, Project__r.Completion_Percentage__c, Project__r.Project_Location__c,
-                Project__r.Project_Location__Street__s, Project__r.Project_Location__City__s,
-                Project__r.Project_Location__StateCode__s, Project__r.Project_Location__PostalCode__s,
-                Project__r.Project_Location__CountryCode__s,
-                Unit__r.Unit_Name_Code__c
-            FROM Opportunity
-            WHERE AccountId = :accountId AND Project__c != null
+            SELECT Unit__c FROM Opportunity WHERE AccountId = :accountId AND Unit__c != null WITH SYSTEM_MODE
+        ]) {
+            unitIds.add(booking.Unit__c);
+        }
+        if (unitIds.isEmpty()) {
+            return cards;
+        }
+
+        // The unit's project is the one its floor's block belongs to, as the app reads it
+        Set<Id> projectIds = new Set<Id>();
+        for (Unit__c unit : [
+            SELECT Floor__r.Block__r.Project__c FROM Unit__c
+            WHERE Id IN :unitIds AND Floor__r.Block__r.Project__c != null
             WITH SYSTEM_MODE
-            ORDER BY Project__r.Name
+        ]) {
+            projectIds.add(unit.Floor__r.Block__r.Project__c);
+        }
+        Set<Id> updatedProjectIds = new Set<Id>();
+        if (!projectIds.isEmpty()) {
+            for (AggregateResult row : [
+                SELECT Project__c FROM Project_Updates__c WHERE Project__c IN :projectIds
+                WITH SYSTEM_MODE GROUP BY Project__c
+            ]) {
+                updatedProjectIds.add((Id) row.get('Project__c'));
+            }
+        }
+        if (updatedProjectIds.isEmpty()) {
+            return cards;
+        }
+
+        Map<Id, Project__c> projectRecords = new Map<Id, Project__c>([
+            SELECT Id, Name, Project_Location__c, Project_Location__Street__s, Project_Location__City__s,
+                Project_Location__StateCode__s, Project_Location__PostalCode__s, Project_Location__CountryCode__s
+            FROM Project__c
+            WHERE Id IN :updatedProjectIds
+            WITH SYSTEM_MODE
+        ]);
+
+        Map<Id, List<ConstructionProject>> cardsByProject = new Map<Id, List<ConstructionProject>>();
+        for (Unit__c unit : [
+            SELECT Id, Unit_Name_Code__c, Construction_Progress__c, Floor__r.Block__r.Project__c,
+                Floor__r.Block__r.Block_Code__c
+            FROM Unit__c
+            WHERE Id IN :unitIds AND Floor__r.Block__r.Project__c IN :updatedProjectIds
+            WITH SYSTEM_MODE
+            ORDER BY Floor__r.Block__r.Project__r.Name ASC, Unit_Name_Code__c ASC, Id ASC
             LIMIT 200
         ]) {
-            ConstructionProject card = byProject.get(booking.Project__c);
-            if (card == null) {
-                card = new ConstructionProject();
-                card.id = booking.Project__c;
-                card.name = booking.Project__r.Name;
-                card.address = joinNonBlank(new List<String>{
-                    withoutTrailingComma(booking.Project__r.Project_Location__Street__s),
-                    withoutTrailingComma(booking.Project__r.Project_Location__City__s),
-                    withoutTrailingComma(booking.Project__r.Project_Location__StateCode__s),
-                    withoutTrailingComma(booking.Project__r.Project_Location__PostalCode__s),
-                    withoutTrailingComma(booking.Project__r.Project_Location__CountryCode__s)
-                });
-                card.progress = booking.Project__r.Completion_Percentage__c == null
-                    ? 0 : Integer.valueOf(booking.Project__r.Completion_Percentage__c);
-                card.images = new List<ConstructionImage>();
-                card.updates = new List<ConstructionUpdate>();
-                byProject.put(booking.Project__c, card);
-                projectRecords.put(booking.Project__c, booking.Project__r);
-                projects.add(card);
+            Project__c project = projectRecords.get(unit.Floor__r.Block__r.Project__c);
+            ConstructionProject card = new ConstructionProject();
+            card.id = unit.Id;
+            card.name = project.Name;
+            card.address = joinNonBlank(new List<String>{
+                withoutTrailingComma(project.Project_Location__Street__s),
+                withoutTrailingComma(project.Project_Location__City__s),
+                withoutTrailingComma(project.Project_Location__StateCode__s),
+                withoutTrailingComma(project.Project_Location__PostalCode__s),
+                withoutTrailingComma(project.Project_Location__CountryCode__s)
+            });
+            card.unitNumber = unit.Unit_Name_Code__c;
+            String blockCode = unit.Floor__r.Block__r.Block_Code__c;
+            card.block = String.isNotBlank(blockCode) ? blockCode.trim() : null;
+            card.progress = unit.Construction_Progress__c;
+            card.images = new List<ConstructionImage>();
+            card.updates = new List<ConstructionUpdate>();
+            cards.add(card);
+            if (!cardsByProject.containsKey(project.Id)) {
+                cardsByProject.put(project.Id, new List<ConstructionProject>());
             }
-            // Every unit this customer bought in that project, in the order they were bought
-            if (booking.Unit__r != null && String.isNotBlank(booking.Unit__r.Unit_Name_Code__c)) {
-                String unitName = booking.Unit__r.Unit_Name_Code__c;
-                if (String.isBlank(card.unitNumber)) {
-                    card.unitNumber = unitName;
-                } else if (!card.unitNumber.contains(unitName)) {
-                    card.unitNumber += ', ' + unitName;
-                }
-            }
+            cardsByProject.get(project.Id).add(card);
         }
-        if (projects.isEmpty()) {
-            return projects;
+        if (cards.isEmpty()) {
+            return cards;
         }
 
-        // The project photos the Projects page shows, for the card's own carousel
-        List<partnerWebPortalMarketingController.ProjectCard> cards =
-            partnerWebPortalMarketingController.cardsFor(projectRecords.values());
-        Map<Id, String> photoUrls = photoUrlsOf(cards);
-        for (partnerWebPortalMarketingController.ProjectCard card : cards) {
-            ConstructionProject project = byProject.get(card.id);
-            if (project == null) {
+        // The project photos the Projects page shows, for each card's own carousel
+        List<Project__c> shownProjects = new List<Project__c>();
+        for (Id projectId : cardsByProject.keySet()) {
+            shownProjects.add(projectRecords.get(projectId));
+        }
+        List<partnerWebPortalMarketingController.ProjectCard> photoCards =
+            partnerWebPortalMarketingController.cardsFor(shownProjects);
+        Map<Id, String> photoUrls = photoUrlsOf(photoCards);
+        for (partnerWebPortalMarketingController.ProjectCard photoCard : photoCards) {
+            List<ConstructionProject> unitCards = cardsByProject.get(photoCard.id);
+            if (unitCards == null) {
                 continue;
             }
-            Integer order = 1;
-            for (partnerWebPortalMarketingController.MediaFile file : card.images) {
-                String url = photoUrls.get(file.id);
-                if (String.isNotBlank(url)) {
-                    ConstructionImage image = new ConstructionImage();
-                    image.id = card.id + '-IMG-' + order++;
-                    image.imageUrl = url;
-                    project.images.add(image);
+            for (ConstructionProject unitCard : unitCards) {
+                Integer order = 1;
+                for (partnerWebPortalMarketingController.MediaFile file : photoCard.images) {
+                    String url = photoUrls.get(file.id);
+                    if (String.isNotBlank(url)) {
+                        ConstructionImage image = new ConstructionImage();
+                        image.id = unitCard.id + '-IMG-' + order++;
+                        image.imageUrl = url;
+                        unitCard.images.add(image);
+                    }
                 }
             }
         }
 
         // The updates of those projects, newest first, and the files uploaded into each update's folder
         Map<Id, ConstructionUpdate> updatesById = new Map<Id, ConstructionUpdate>();
+        Map<Id, List<ConstructionUpdate>> updatesByProject = new Map<Id, List<ConstructionUpdate>>();
         for (Project_Updates__c record : [
             SELECT Id, Name, Name__c, Project__c, CreatedDate
             FROM Project_Updates__c
-            WHERE Project__c IN :byProject.keySet()
+            WHERE Project__c IN :cardsByProject.keySet()
             WITH SYSTEM_MODE
             ORDER BY CreatedDate DESC
             LIMIT 500
@@ -1320,10 +1362,18 @@ public without sharing class CustomerPortalController {
             entry.images = new List<ConstructionImage>();
             entry.videos = new List<ConstructionVideo>();
             updatesById.put(record.Id, entry);
-            byProject.get(record.Project__c).updates.add(entry);
+            if (!updatesByProject.containsKey(record.Project__c)) {
+                updatesByProject.put(record.Project__c, new List<ConstructionUpdate>());
+            }
+            updatesByProject.get(record.Project__c).add(entry);
+        }
+        for (Id projectId : updatesByProject.keySet()) {
+            for (ConstructionProject unitCard : cardsByProject.get(projectId)) {
+                unitCard.updates = updatesByProject.get(projectId);
+            }
         }
         if (updatesById.isEmpty()) {
-            return projects;
+            return cards;
         }
 
         // Only files that really sit in the update's SharePoint folder. A Sub Document without a folder was
@@ -1360,7 +1410,7 @@ public without sharing class CustomerPortalController {
             }
             // Anything else (a PDF, a document) is kept out of the photo grid
         }
-        return projects;
+        return cards;
     }
 
     private static final Set<String> CONSTRUCTION_IMAGE_TYPES = new Set<String>{
@@ -1409,10 +1459,10 @@ public without sharing class CustomerPortalController {
     public class PayableItem {
         @AuraEnabled public String id;
         @AuraEnabled public String type;
-        // The heading figure ("Utility : LKR 10,500"): what was invoiced for this charge
+        // The heading figure ("Utility : LKR 10,500"): the charge's receipts added up, as the mobile app shows it
         @AuraEnabled public String amount;
-        // "LKR 10,500 , 24/05/2026": what was invoiced (dated the booking's SPA signing) and what was paid (dated the
-        // latest payment), as the Account Summary PDF counts them
+        // "LKR 10,500 , 24/05/2026": the same sum, dated the booking's SPA signing (invoiced) and the latest receipt
+        // (paid), as the mobile app shows it
         @AuraEnabled public String totalInvoiced;
         @AuraEnabled public String totalPaid;
         @AuraEnabled public String status;
@@ -1462,8 +1512,10 @@ public without sharing class CustomerPortalController {
     }
     
     /**
-     * The account of one of the customer's units. The id is the unit's, as on the card. Every figure is the Account
-     * Summary PDF's own (AccountStatementFigures), so the screen and the statement the customer downloads always agree.
+     * The account of one of the customer's units (the id is the unit's, as on the card): exactly what the mobile app
+     * shows for it (API_MyAccountsDetails) - the booking's own totals, "Percentage Paid" = paid / billed to two decimals,
+     * and My Payables per SAP transaction type (payablesOf). User, 2026-12-24: "whatever we are showing on mobile app,
+     * same we need to show on Portal". The Account Summary PDF (Download) keeps its own rules, so it can differ.
      * Not cacheable: the figures change with every payment, and are asked for only when a card is opened.
      */
     @AuraEnabled
@@ -1473,29 +1525,37 @@ public without sharing class CustomerPortalController {
             throw buildAuraException(PROPERTY_NOT_YOURS);
         }
         String currencyCode = booking.CurrencyIsoCode;
-        AccountStatementFigures figures = new AccountStatementFigures(booking, booking.AccountId);
 
         MyAccountDetails details = new MyAccountDetails();
         details.id = booking.Unit__c;
         details.projectName = projectNameOf(booking.Unit__r);
         details.unitNumber = booking.Unit__r.Unit_Name_Code__c;
 
-        // The statement's lines: the purchase price with the car park, "x% of Purchase Price" (billed), the payments
-        // received and the balance due, the interest and the customization cost
+        // The app's figures, field for field; a blank total shows as 0, as the app writes it
         AccountSummary summary = new AccountSummary();
-        summary.purchasedPrice = money(figures.purchasePriceWithCarPark(), currencyCode, 0);
-        summary.totalValueBilled = money(figures.demanded, currencyCode, 0);
-        summary.totalAmountPaid = money(figures.paymentsReceived, currencyCode, 0);
-        summary.totalAmountDue = money(figures.balanceDue(), currencyCode, 0);
-        summary.percentagePaid = figures.percentagePaid().stripTrailingZeros().toPlainString() + '%';
-        summary.customisationCharges = money(figures.customizationCost, currencyCode, 0);
-        summary.totalInterestAccumulated = money(figures.interestAccumulated, currencyCode, 0);
-        summary.totalPayable = money(figures.totalPayable(), currencyCode, 0);
+        summary.purchasedPrice = money(orZero(booking.Total_Amount_Including_Tax__c), currencyCode, 0);
+        summary.totalValueBilled = money(orZero(booking.Total_Value_Billed__c), currencyCode, 0);
+        summary.totalAmountPaid = money(orZero(booking.Total_Amount_Paid__c), currencyCode, 0);
+        summary.totalAmountDue = money(orZero(booking.Total_Amount_Due__c), currencyCode, 0);
+        summary.percentagePaid = percentPaid(booking.Total_Amount_Paid__c, booking.Total_Value_Billed__c);
+        // No source for the customization cost at the moment (its Opportunity field was removed), so it is 0
+        summary.customisationCharges = money(0, currencyCode, 0);
+        summary.totalInterestAccumulated = money(orZero(booking.Total_Interest_Accumulated__c), currencyCode, 0);
+        summary.totalPayable = money(orZero(booking.Total_Payable__c), currencyCode, 0);
         details.accountSummary = summary;
 
         // The charges of this unit's own booking only: a customer with several units sees each unit's own figures
-        details.payables = payablesOf(figures, booking.SPA_Signed_Date__c, currencyCode);
+        details.payables = payablesOf(booking, currencyCode);
         return details;
+    }
+
+    // The app's "Percentage Paid": paid / billed x 100 to two decimals, 0 while nothing is billed
+    private static String percentPaid(Decimal amountPaid, Decimal valueBilled) {
+        Decimal percentage = 0;
+        if (valueBilled != null && valueBilled != 0 && amountPaid != null) {
+            percentage = (amountPaid / valueBilled) * 100;
+        }
+        return percentage.setScale(2, RoundingMode.HALF_UP).toPlainString() + '%';
     }
 
     public class AccountSummaryFile {
@@ -1635,50 +1695,71 @@ public without sharing class CustomerPortalController {
     }
     
     /**
-     * The customer's charges, one per SAP transaction type, with what was invoiced and what was paid - the Account
-     * Summary PDF's own figures (AccountStatementFigures): Deposit is the billed installments and the payments received,
-     * Customize the customization cost and its payments, Interest the interest accumulated and its payments; any other
-     * charge (utility, ACT, insurance ...) its SAP invoices (DR, XR, SA) and payments (DZ, DA). A bill and its payment
-     * are never added together. Invoiced is dated the booking's SPA signing, paid the latest payment.
+     * My Payables as the mobile app counts them (API_MyAccountsDetails): one line per SAP transaction type of this
+     * booking's non-reversed receipts, their amounts added up whatever the document type, in the first receipt's
+     * currency. The heading, Total Invoiced and Total Paid all show that sum; invoiced is dated the booking's SPA
+     * signing, paid the latest receipt. Sorted by type, as the app sorts them.
      */
-    private static List<PayableItem> payablesOf(AccountStatementFigures figures, Date invoicedOn, String currencyCode) {
-        Map<String, PayableItem> byKey = new Map<String, PayableItem>();
-        addPayable(byKey, figures.depositLabel, 'DEPOSIT', figures.demanded, figures.paymentsReceived,
-            invoicedOn, figures.lastPaymentOn, currencyCode);
-        addPayable(byKey, figures.customizationLabel, 'CUSTOMIZE', figures.customizationCost, figures.customizationPaid,
-            invoicedOn, figures.lastCustomizationPaymentOn, currencyCode);
-        addPayable(byKey, figures.interestLabel, 'INTEREST', figures.interestAccumulated, figures.interestPaid,
-            invoicedOn, figures.lastInterestPaymentOn, currencyCode);
-        for (AccountStatementFigures.Charge charge : figures.otherCharges) {
-            addPayable(byKey, charge.label, charge.label, charge.invoiced, charge.paid, invoicedOn, charge.lastPaymentOn,
-                currencyCode);
+    private static List<PayableItem> payablesOf(Opportunity booking, String fallbackCurrency) {
+        Map<String, PayableSum> byKey = new Map<String, PayableSum>();
+        for (SAP_Receipt__c receipt : [
+            SELECT Id, Amount__c, Transaction_Type__c, Transaction_Date__c, CurrencyIsoCode, Opportunity__r.SPA_Signed_Date__c
+            FROM SAP_Receipt__c
+            WHERE Customer__c = :booking.AccountId AND Reversed__c = false AND Opportunity__c = :booking.Id
+            WITH SYSTEM_MODE
+            ORDER BY Transaction_Date__c ASC NULLS FIRST, Id ASC
+        ]) {
+            String label = String.isBlank(receipt.Transaction_Type__c) ? 'Other' : receipt.Transaction_Type__c.trim();
+            String key = label.toLowerCase();
+            PayableSum sum = byKey.get(key);
+            if (sum == null) {
+                sum = new PayableSum();
+                sum.label = label;
+                sum.currencyCode = String.isNotBlank(receipt.CurrencyIsoCode) ? receipt.CurrencyIsoCode : fallbackCurrency;
+                byKey.put(key, sum);
+            }
+            sum.amount += orZero(receipt.Amount__c);
+            Date spaSigned = receipt.Opportunity__r == null ? null : dateOf(receipt.Opportunity__r.get('SPA_Signed_Date__c'));
+            if (sum.invoicedOn == null && spaSigned != null) {
+                sum.invoicedOn = spaSigned;
+            }
+            Date paidOn = dateOf(receipt.get('Transaction_Date__c'));
+            if (paidOn != null && (sum.paidOn == null || paidOn > sum.paidOn)) {
+                sum.paidOn = paidOn;
+            }
         }
 
         List<String> keys = new List<String>(byKey.keySet());
         keys.sort();
         List<PayableItem> payables = new List<PayableItem>();
         for (String key : keys) {
-            payables.add(byKey.get(key));
+            PayableSum sum = byKey.get(key);
+            String slug = key.replaceAll('[^a-z0-9]+', '_').replaceAll('^_+|_+$', '');
+            PayableItem item = new PayableItem();
+            item.id = String.isBlank(slug) ? 'payable_' + payables.size() : slug;
+            item.type = sum.label;
+            item.amount = money(sum.amount, sum.currencyCode, 0);
+            item.totalInvoiced = withDate(item.amount, sum.invoicedOn);
+            item.totalPaid = withDate(item.amount, sum.paidOn);
+            payables.add(item);
         }
         return payables;
     }
 
-    // One charge, left out when nothing was invoiced or paid; the heading figure is what was invoiced
-    private static void addPayable(Map<String, PayableItem> byKey, String label, String defaultLabel, Decimal invoiced,
-            Decimal paid, Date invoicedOn, Date paidOn, String currencyCode) {
-        if (invoiced == 0 && paid == 0) {
-            return;
+    private class PayableSum {
+        String label;
+        String currencyCode;
+        Decimal amount = 0;
+        Date invoicedOn;
+        Date paidOn;
+    }
+
+    // A Date from a Date or Date/Time field
+    private static Date dateOf(Object value) {
+        if (value == null) {
+            return null;
         }
-        String type = String.isBlank(label) ? defaultLabel : label;
-        String key = type.toLowerCase();
-        String slug = key.replaceAll('[^a-z0-9]+', '_').replaceAll('^_+|_+$', '');
-        PayableItem item = new PayableItem();
-        item.id = String.isBlank(slug) ? 'payable_' + byKey.size() : slug;
-        item.type = type;
-        item.amount = money(invoiced, currencyCode, 0);
-        item.totalInvoiced = withDate(money(invoiced, currencyCode, 0), invoicedOn);
-        item.totalPaid = withDate(money(paid, currencyCode, 0), paidOn);
-        byKey.put(key, item);
+        return value instanceof Datetime ? ((Datetime) value).date() : (Date) value;
     }
 
     // "LKR 10,500 , 24/05/2026" as the Figma writes it; the amount alone when there is no date

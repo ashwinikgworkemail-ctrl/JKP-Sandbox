@@ -14,6 +14,9 @@ import { loadStyle } from 'lightning/platformResourceLoader';
 const MONEY = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const money = (value) => MONEY.format(Number(value) || 0);
 const round2 = (value) => Math.round((Number(value) || 0) * 100) / 100;
+/** The discount types (Cost_Sheet__c.Discount_Type__c). A cost sheet has one of them at most. */
+const SPECIAL = 'Special';
+const ON_SPOT = 'On Spot';
 
 /**
  * Generate Cost Sheet: unit -> payment plan (a project scheme, or a special plan built here) ->
@@ -50,11 +53,13 @@ export default class CostSheetGeneration extends LightningElement {
     warnings = [];
     specialDiscount;
     discountApplicable = 'No';
+    discountType = null;
     discountAmount = 0;
     discountPercent = 0;
     /** SW 08: the version the cost sheet being made will be, and why it is being re-quoted (version 2 on). */
     nextVersion = 1;
     revisionReason = '';
+    @track customizations = [];
 
     @api
     get recordId() {
@@ -83,6 +88,17 @@ export default class CostSheetGeneration extends LightningElement {
                 this.milestones = data.milestoneList || [];
                 this.discountAvailable = data.discountAvailable === true;
                 this.nextVersion = data.nextVersion || 1;
+                if (!keepSchemeId) {
+                    // A re-quote starts from the customizations of the version before.
+                    this.customizations = (data.customizations || []).map((c) => this.newCustomization({
+                        name: c.Name,
+                        amount: c.Amount__c,
+                        taxPercent: c.Tax_Percent__c,
+                        agreedDate: c.Agreed_Date__c,
+                        lateInterest: c.Apply_Late_Interest__c,
+                        description: c.Description__c
+                    }));
+                }
                 this.loadError = data.errorMessage;
                 this.emailError = data.emailError;
                 if (!this.selectedUnitId && this.opp && this.opp.Unit__c && this.units.some((u) => u.Id === this.opp.Unit__c)) {
@@ -165,7 +181,7 @@ export default class CostSheetGeneration extends LightningElement {
         const count = s.Payment_Scheme_Installments__r ? s.Payment_Scheme_Installments__r.length : 0;
         return count + ' installments. ' + (s.IsStandard__c
             ? 'Standard plan: installments are demanded when SAP completes their milestones, and due after the demand window.'
-            : 'Special plan: has its own demand dates; collected into a virtual account, never escrow.');
+            : 'Special plan: has its own agreed dates; collected into a virtual account, never escrow.');
     }
     get parkingOptions() {
         return this.parkings.map((p) => ({
@@ -210,19 +226,19 @@ export default class CostSheetGeneration extends LightningElement {
 
     // ---------- special plan builder ----------
     get milestoneOptions() {
-        return this.milestones.map((m) => ({
+        return [{ label: 'None (named installment)', value: '' }].concat(this.milestones.map((m) => ({
             label: m.Name + (m.SAP_Milestone_No__c ? ' [' + m.SAP_Milestone_No__c + ']' : '')
                 + (m.Completion_Date__c ? ' - completed ' + m.Completion_Date__c : ''),
             value: m.Id
-        }));
+        })));
     }
     get planTotal() {
         return round2(this.planRows.reduce((sum, r) => sum + (Number(r.percent) || 0), 0));
     }
     get planTypeLabel() {
         return this.planRows.some((r) => r.dueDate)
-            ? 'Special plan (has demand dates)'
-            : 'No demand dates: installments follow the SAP milestones';
+            ? 'Special plan (has agreed dates)'
+            : 'No agreed dates: installments follow the SAP milestones';
     }
 
     openBuilder() {
@@ -238,6 +254,8 @@ export default class CostSheetGeneration extends LightningElement {
                 this.planRows = this.renumber(rows.length
                     ? rows.map((r) => this.newRow({
                         milestoneId: r.Payment_Schedule_Master__c,
+                        name: r.Installment_Name__c,
+                        lateInterest: r.Apply_Late_Interest__c,
                         percent: r.Installment__c,
                         displayOrder: r.Display_Order__c,
                         dueDate: r.Milestone_Completion_Date__c
@@ -254,7 +272,10 @@ export default class CostSheetGeneration extends LightningElement {
         this.rowKey += 1;
         return {
             key: 'r' + this.rowKey,
-            milestoneId: values.milestoneId || null,
+            milestoneId: values.milestoneId || '',
+            name: values.name || '',
+            lateInterest: !values.milestoneId && values.lateInterest === true,
+            hasMilestone: !!values.milestoneId,
             percent: values.percent != null ? values.percent : null,
             displayOrder: values.displayOrder != null ? values.displayOrder : this.planRows.length + 1,
             dueDate: values.dueDate || null
@@ -273,8 +294,14 @@ export default class CostSheetGeneration extends LightningElement {
     handleRowChange(event) {
         const key = event.target.dataset.key;
         const field = event.target.dataset.field;
-        const value = event.detail.value;
-        this.planRows = this.renumber(this.planRows.map((r) => (r.key === key ? { ...r, [field]: value || null } : r)));
+        const value = event.target.type === 'checkbox' ? event.target.checked : event.detail.value;
+        const change = { [field]: value === '' || value === undefined ? null : value };
+        if (field === 'milestoneId') {
+            // A milestone has its own late interest setting; for a named installment the user decides.
+            change.hasMilestone = !!value;
+            change.lateInterest = false;
+        }
+        this.planRows = this.renumber(this.planRows.map((r) => (r.key === key ? { ...r, ...change } : r)));
     }
     handlePlanName(event) {
         this.planName = event.detail.value;
@@ -282,7 +309,9 @@ export default class CostSheetGeneration extends LightningElement {
     savePlan() {
         this.isSaving = true;
         const rows = this.planRows.map((r) => ({
-            milestoneId: r.milestoneId,
+            milestoneId: r.milestoneId || null,
+            name: r.name || null,
+            lateInterest: r.lateInterest === true,
             percent: r.percent != null ? Number(r.percent) : null,
             displayOrder: r.displayOrder != null ? Number(r.displayOrder) : null,
             dueDate: r.dueDate || null
@@ -305,6 +334,60 @@ export default class CostSheetGeneration extends LightningElement {
             });
     }
 
+    // ---------- customizations ----------
+    newCustomization(values) {
+        this.rowKey += 1;
+        return {
+            key: 'c' + this.rowKey,
+            name: values.name || '',
+            amount: values.amount != null ? values.amount : null,
+            taxPercent: values.taxPercent != null ? values.taxPercent : null,
+            agreedDate: values.agreedDate || null,
+            lateInterest: values.lateInterest === true,
+            description: values.description || ''
+        };
+    }
+    get hasCustomizations() {
+        return this.customizations.length > 0;
+    }
+    get customizationRows() {
+        return this.customizations.map((c, i) => ({ ...c, title: 'Customization ' + (i + 1), total: money(this.customizationTotalOf(c)) }));
+    }
+    customizationTotalOf(c) {
+        const amount = Number(c.amount) || 0;
+        return round2(amount + round2(amount * (Number(c.taxPercent) || 0) / 100));
+    }
+    get customizationTotal() {
+        return round2(this.customizations.reduce((sum, c) => sum + this.customizationTotalOf(c), 0));
+    }
+    get formattedCustomization() {
+        return money(this.customizationTotal);
+    }
+    addCustomization() {
+        this.customizations = [...this.customizations, this.newCustomization({})];
+    }
+    removeCustomization(event) {
+        const key = event.currentTarget.dataset.key;
+        this.customizations = this.customizations.filter((c) => c.key !== key);
+    }
+    handleCustomizationChange(event) {
+        const { key, field } = event.target.dataset;
+        const value = event.target.type === 'checkbox' ? event.target.checked : event.detail.value;
+        this.customizations = this.customizations.map((c) => (c.key === key ? { ...c, [field]: value } : c));
+    }
+    /** What the server saves; it checks the rows again. */
+    customizationsToSave() {
+        const number = (value) => (value === null || value === undefined || value === '' ? null : Number(value));
+        return JSON.stringify(this.customizations.map((c) => ({
+            name: c.name,
+            amount: number(c.amount),
+            taxPercent: number(c.taxPercent),
+            agreedDate: c.agreedDate || null,
+            lateInterest: c.lateInterest === true,
+            description: c.description || null
+        })));
+    }
+
     // ---------- step 2 ----------
     handleNext() {
         this.isLoading = true;
@@ -313,25 +396,15 @@ export default class CostSheetGeneration extends LightningElement {
             .then((result) => {
                 this.pricing = result;
                 this.warnings = result.warnings || [];
-                this.discountApplicable = 'No';
-                this.discountAmount = 0;
-                this.discountPercent = 0;
+                this.specialDiscount = null;
+                this.setDiscountApplicable('No');
                 this.step = 'price';
                 return getSpecialDiscount({ unitId: this.selectedUnitId });
             })
             .then((special) => {
                 this.specialDiscount = special;
-                if (special) {
-                    // The unit's approved Special Discount is its only discount (no On Spot discount on top)
-                    this.discountApplicable = 'Yes';
-                    if (special.Discount_Type__c === 'Slash price') {
-                        const amount = Math.min(Number(special.Slash_Price__c) || 0, this.unitNet);
-                        this.discountAmount = round2(amount);
-                        this.discountPercent = this.unitNet ? round2(amount / this.unitNet * 100) : 0;
-                    } else {
-                        this.setDiscountPercent(Number(special.Discount_Percentage__c) || 0);
-                    }
-                }
+                // The unit's approved Special Discount is filled in; the advisor can pick On Spot instead, or answer No
+                this.setDiscountApplicable(special ? 'Yes' : 'No');
             })
             .catch((error) => {
                 // Kept on the screen, not a toast: the selection cannot go further until it is fixed
@@ -397,8 +470,9 @@ export default class CostSheetGeneration extends LightningElement {
     handleRevisionReason(event) {
         this.revisionReason = event.target.value;
     }
+    /** SW 03: no discount question at all while the project has no active discount flow and the unit no Special Discount. */
     get showDiscountChoice() {
-        return this.discountAvailable && !this.specialDiscount;
+        return this.discountAvailable || !!this.specialDiscount;
     }
     get discountOptions() {
         return [
@@ -408,6 +482,31 @@ export default class CostSheetGeneration extends LightningElement {
     }
     get isDiscountApplicable() {
         return this.discountApplicable === 'Yes';
+    }
+    /** What the advisor picks from after Yes. On Spot is left out while the project has no active discount flow (SW 03). */
+    get discountTypes() {
+        const types = [{
+            key: 'special',
+            value: SPECIAL,
+            label: 'Special Discount',
+            note: this.specialDiscount
+                ? this.specialDiscountName + ' (' + this.specialDiscountLabel + '). Already approved.'
+                : 'None is approved for this unit today.',
+            disabled: !this.specialDiscount
+        }];
+        if (this.discountAvailable) {
+            types.push({
+                key: 'onspot',
+                value: ON_SPOT,
+                label: 'On Spot Discount',
+                note: 'You enter the discount. It goes for approval when you save.',
+                disabled: false
+            });
+        }
+        return types.map((t) => ({ ...t, checked: t.value === this.discountType }));
+    }
+    get isOnSpot() {
+        return this.discountType === ON_SPOT;
     }
     get effectiveDiscount() {
         return this.isDiscountApplicable ? round2(this.discountAmount) : 0;
@@ -435,10 +534,34 @@ export default class CostSheetGeneration extends LightningElement {
     }
 
     handleDiscountApplicable(event) {
-        this.discountApplicable = event.detail.value;
-        if (this.discountApplicable === 'No') {
-            this.discountAmount = 0;
-            this.discountPercent = 0;
+        this.setDiscountApplicable(event.detail.value);
+    }
+    handleDiscountType(event) {
+        this.setDiscountType(event.target.value);
+    }
+    /** Yes starts with the unit's Special Discount when there is one, otherwise with On Spot. */
+    setDiscountApplicable(applicable) {
+        this.discountApplicable = applicable;
+        if (applicable === 'Yes') {
+            this.setDiscountType(this.specialDiscount ? SPECIAL : ON_SPOT);
+        } else {
+            this.setDiscountType(null);
+        }
+    }
+    /** A Special Discount brings its own amount; an On Spot one starts empty for the advisor to enter. */
+    setDiscountType(type) {
+        this.discountType = type;
+        this.discountAmount = 0;
+        this.discountPercent = 0;
+        if (type !== SPECIAL) {
+            return;
+        }
+        const special = this.specialDiscount;
+        if (special.Discount_Type__c === 'Slash price') {
+            this.discountAmount = round2(Math.min(Number(special.Slash_Price__c) || 0, this.unitNet));
+            this.discountPercent = this.unitNet ? round2(this.discountAmount / this.unitNet * 100) : 0;
+        } else {
+            this.setDiscountPercent(Number(special.Discount_Percentage__c) || 0);
         }
     }
     handleDiscountAmountChange(event) {
@@ -473,15 +596,26 @@ export default class CostSheetGeneration extends LightningElement {
             this.toast('Error', 'Enter the reason for this revision of the quote.', 'error');
             return;
         }
+        if (this.isOnSpot && !this.hasDiscount) {
+            this.toast('Error', 'Enter the On Spot discount, or answer No if there is none.', 'error');
+            return;
+        }
+        const invalid = [...this.template.querySelectorAll('[data-customization]')].filter((input) => !input.reportValidity());
+        if (invalid.length) {
+            this.toast('Error', 'Complete the customization fields marked in red.', 'error');
+            return;
+        }
         this.isSaving = true;
         saveCostSheet({
             opportunityId: this.opp.Id,
             unitId: this.selectedUnitId,
             paymentSchemeId: this.selectedSchemeId,
             parkingIds: this.selectedParkingIds,
+            discountType: this.discountType,
             discountAmount: this.effectiveDiscount,
             discountPercent: this.isDiscountApplicable ? Number(this.discountPercent) || 0 : 0,
-            revisionReason: this.isRevision ? this.revisionReason : null
+            revisionReason: this.isRevision ? this.revisionReason : null,
+            customizationsJson: this.customizationsToSave()
         })
             .then((costSheetId) =>
                 // Success is shown only once the approval submission went through. If it fails the

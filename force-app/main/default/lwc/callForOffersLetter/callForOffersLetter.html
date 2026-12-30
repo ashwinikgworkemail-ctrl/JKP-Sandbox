@@ -14,8 +14,7 @@
 
         <template if:true={alreadyIssued}>
             <div class="slds-p-around_medium">
-                <p class="slds-text-heading_small slds-m-bottom_small">The offer letter was issued on
-                    <lightning-formatted-date-time value={issuedOn}></lightning-formatted-date-time>.</p>
+                <p class="slds-text-heading_small slds-m-bottom_small">The offer letter was issued on&nbsp;<lightning-formatted-date-time value={issuedOn}></lightning-formatted-date-time>.</p>
                 <p>Cost sheet: {costSheetName}</p>
                 <p>Deposit due: <lightning-formatted-date-time value={depositDueDate}></lightning-formatted-date-time></p>
                 <p>Collection account: {accountLabel}</p>

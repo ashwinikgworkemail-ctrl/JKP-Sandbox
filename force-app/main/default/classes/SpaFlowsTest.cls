@@ -248,13 +248,37 @@ private class SpaFlowsTest {
     }
 
     @IsTest
+    static void paymentsOfOtherChargesDoNotReleaseTheSigning() {
+        Opportunity o = opp();
+        update new Opportunity(Id = o.Id, StageName = OpportunitySalesFlow.STAGE_SPA_CREATION);
+        Task confirm = give(OpportunitySalesFlow.TASK_PAYMENT_CONF);
+        List<SAP_Receipt__c> others = new List<SAP_Receipt__c>();
+        for (Schema.PicklistEntry type : SAP_Receipt__c.Transaction_type__c.getDescribe().getPicklistValues()) {
+            String charge = type.getValue();
+            if (charge == 'DEPOSIT' || charge == 'REFUND') {
+                continue;
+            }
+            others.add(new SAP_Receipt__c(Name = 'SAP-' + charge, Opportunity__c = o.Id, Amount__c = 4000,
+                Document_Type__c = 'DZ', Transaction_type__c = charge));
+        }
+        insert others;
+        Test.startTest();
+        OpportunitySalesFlow.FINANCE_BYPASS_FOR_TEST = true;
+        update new Task(Id = confirm.Id, Status = 'Completed');
+        Test.stopTest();
+        Assert.areEqual(0, [SELECT COUNT() FROM Task WHERE WhatId = :o.Id AND Subject = :OpportunitySalesFlow.TASK_SCHEDULE_SIGN],
+            'only a DEPOSIT payment is the 1st tranche');
+    }
+
+    @IsTest
     static void theSigningTaskWaitsForBothFinanceAndSap() {
         Opportunity o = opp();
         update new Opportunity(Id = o.Id, StageName = OpportunitySalesFlow.STAGE_SPA_CREATION);
         // The SAP line lands first (an invoice does not count) ...
         insert new SAP_Receipt__c(Name = 'INV-1', Opportunity__c = o.Id, Amount__c = 10, Document_Type__c = 'DR');
         Task confirm = give(OpportunitySalesFlow.TASK_PAYMENT_CONF);
-        insert new SAP_Receipt__c(Name = 'SAP-1', Opportunity__c = o.Id, Amount__c = 4000, Document_Type__c = 'DZ');
+        insert new SAP_Receipt__c(Name = 'SAP-1', Opportunity__c = o.Id, Amount__c = 4000, Document_Type__c = 'DZ',
+            Transaction_type__c = 'DEPOSIT');
         Assert.areEqual(0, [SELECT COUNT() FROM Task WHERE WhatId = :o.Id AND Subject = :OpportunitySalesFlow.TASK_SCHEDULE_SIGN],
             'not before Finance confirms');
         // ... then Finance confirms: the signing is raised now

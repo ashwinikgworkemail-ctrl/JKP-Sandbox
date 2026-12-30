@@ -28,7 +28,7 @@ public without sharing class AccountStatementFigures {
     public Decimal customizationCost { get; private set; }
     public Decimal customizationPaid { get; private set; }
     public Date lastCustomizationPaymentOn { get; private set; }
-    // SAP's own wording of the statement's charges when a line of them exists ("DEPOSIT", "CUSTOMIZE", "INTEREST")
+    // SAP's own wording of the statement's charges when a line of them exists ("DEPOSIT", "CUSTOMIZ", "INTEREST")
     public String depositLabel { get; private set; }
     public String customizationLabel { get; private set; }
     public String interestLabel { get; private set; }
@@ -44,23 +44,25 @@ public without sharing class AccountStatementFigures {
 
     /**
      * The figures of a booking for its customer. The booking must carry Total_Amount_Including_Tax__c,
-     * Addition_Car_Park_Cost__c, Total_Interest_Accumulated__c and Customization_Cost__c.
+     * Addition_Car_Park_Cost__c, Total_Interest_Accumulated__c and Total_Customization_Cost__c.
      */
     public AccountStatementFigures(Opportunity booking, Id customerAccountId) {
         purchasePrice = orZero(booking.Total_Amount_Including_Tax__c);
         carParkCost = orZero(booking.Addition_Car_Park_Cost__c);
         interestAccumulated = orZero(booking.Total_Interest_Accumulated__c);
-        customizationCost = orZero(booking.Customization_Cost__c);
+        customizationCost = orZero(booking.Total_Customization_Cost__c);
         demanded = 0;
         paymentsReceived = 0;
         interestPaid = 0;
         customizationPaid = 0;
         otherCharges = new List<Charge>();
 
+        // A customization has its own lines on the statement, so its tranche is not billed here as well
         for (Payment_Schedule__c line : [
             SELECT Total_Amount_Inclusive_Of_Tax__c
             FROM Payment_Schedule__c
             WHERE Opportunity__c = :booking.Id AND Demand_Letter_Sent__c = true
+              AND Schedule_Type__c != 'Customization'
             WITH SYSTEM_MODE
         ]) {
             demanded += orZero(line.Total_Amount_Inclusive_Of_Tax__c);
@@ -93,7 +95,7 @@ public without sharing class AccountStatementFigures {
                     interestPaid += value;
                     lastInterestPaymentOn = later(lastInterestPaymentOn, onDate);
                 }
-            } else if (type == 'customize') {
+            } else if (type == 'customiz') {
                 customizationLabel = customizationLabel == null ? wording.trim() : customizationLabel;
                 if (document == 'DZ') {
                     customizationPaid += value;

@@ -2,14 +2,17 @@
  * Governance of the two project discounts (BRD SW 03), both approved by the Financial Controller
  * (role Financial_Controller_Property_Group) through a standard approval process routed to Next_Approver__c:
  *
- *   Special Discount  - tagged to units with validity dates and a type (% or slash price). Submitting it records a
- *                       Special Discount Approval row; the decision completes that row. Only an Approved one, inside
- *                       its dates, applies to a cost sheet (CostSheetDiscount.specialFor). Its units cannot change
- *                       while it is with the approver or once approved.
+ *   Special Discount  - tagged to units with validity dates and a type (% or slash price). Only an Approved one, inside
+ *                       its dates, applies to a cost sheet (CostSheetDiscount.specialFor). A unit can be in only one
+ *                       at a time: a second one for any of the same days is refused, naming the first. Its units
+ *                       cannot change while it is with the approver; once it is approved, only an admin can change or
+ *                       delete it or its units.
  *   Discount Master   - the On Spot slab set. It can be made active only once Approved, only one can be active per
  *                       project (a clash is refused naming the active one), and changing a slab of an approved set
  *                       sends it back to Draft (inactive) for approval again. Requests already routed keep the
  *                       slabs they were routed on (Cost_Sheet__c.Approval_Route__c).
+ *
+ * Who submitted, who decided, when and with which comments is in the standard Approval History of each record.
  */
 public without sharing class DiscountGovernance {
 
@@ -18,10 +21,19 @@ public without sharing class DiscountGovernance {
     private static final String PENDING = 'Pending Approval';
     private static final String APPROVED = 'Approved';
     private static final String REJECTED = 'Rejected';
+    /** A special discount that takes its units: approved, or on its way to be. */
+    private static final Set<String> TAKES_UNITS = new Set<String>{ PENDING, APPROVED };
+    /** The profiles that may still change an approved special discount. */
+    private static final Set<String> ADMIN_PROFILES = new Set<String>{ 'System Administrator', 'JKP - Admin' };
+    private static final String ADMIN_ONLY = 'This special discount is approved. Only an admin can change it.';
+    private static final Integer UNITS_NAMED = 10;
 
     // ------------------------------------------------------------ Special Discount
 
     public static void beforeSpecial(List<Special_Discount__c> records, Map<Id, Special_Discount__c> oldMap) {
+        if (oldMap != null) {
+            guardApprovedSpecial(records, oldMap);
+        }
         Id fc;
         for (Special_Discount__c sd : records) {
             Special_Discount__c old = oldMap == null ? null : oldMap.get(sd.Id);
@@ -35,13 +47,7 @@ public without sharing class DiscountGovernance {
             Boolean moved = old != null && old.Status__c != sd.Status__c;
             if (moved && sd.Status__c == APPROVED) {
                 sd.Approved_by__c = UserInfo.getUserId();
-                sd.Approved_Date__c = Date.today();
-            }
-            if (moved && sd.Status__c == REJECTED) {
-                String comments = latestComments(sd.Id);
-                if (String.isNotBlank(comments)) {
-                    sd.Rejection_Comments__c = comments.left(255);
-                }
+                sd.Approved_Date__c = System.now();
             }
         }
         // Nothing goes to the approver without units to apply to
@@ -67,74 +73,152 @@ public without sharing class DiscountGovernance {
         }
     }
 
-    /** Submission opens a Special Discount Approval row for the approver; the decision completes it. */
+    /** Once approved, only an admin can change or delete a special discount. */
+    public static void guardApprovedSpecial(List<Special_Discount__c> records, Map<Id, Special_Discount__c> oldMap) {
+        List<Special_Discount__c> closed = new List<Special_Discount__c>();
+        for (Special_Discount__c sd : records) {
+            if (oldMap.get(sd.Id).Status__c == APPROVED) {
+                closed.add(sd);
+            }
+        }
+        if (closed.isEmpty() || isAdmin()) {
+            return;
+        }
+        for (Special_Discount__c sd : closed) {
+            sd.addError(ADMIN_ONLY);
+        }
+    }
+
+    /** Refuses a second special discount for a unit; tells the approver about a new request, and the owner about the decision. */
     public static void afterSpecial(List<Special_Discount__c> records, Map<Id, Special_Discount__c> oldMap) {
-        List<Special_Discount_Approval__c> opened = new List<Special_Discount_Approval__c>();
-        Map<Id, Special_Discount__c> decided = new Map<Id, Special_Discount__c>();
+        List<Special_Discount__c> toCheck = new List<Special_Discount__c>();
         for (Special_Discount__c sd : records) {
             Special_Discount__c old = oldMap.get(sd.Id);
-            if (old.Status__c == sd.Status__c) {
+            if (TAKES_UNITS.contains(sd.Status__c) && (old.Status__c != sd.Status__c
+                    || old.Start_Date__c != sd.Start_Date__c || old.End_Date__c != sd.End_Date__c)) {
+                toCheck.add(sd);
+            }
+        }
+        refuseSecondSpecial(toCheck);
+        for (Special_Discount__c sd : records) {
+            Special_Discount__c old = oldMap.get(sd.Id);
+            if (old.Status__c == sd.Status__c || sd.hasErrors()) {
                 continue;
             }
-            if (sd.Status__c == PENDING) {
-                opened.add(new Special_Discount_Approval__c(
-                    Special_Discount__c = sd.Id,
-                    Approval_Level__c = 1,
-                    User__c = sd.Next_Approver__c,
-                    Status__c = 'Pending',
-                    Submitted_Date_Time__c = System.now()
-                ));
-                if (sd.Next_Approver__c != null) {
-                    OpportunitySalesFlow.notify('Special discount to approve',
-                        (String.isNotBlank(sd.Special_Discount_Name__c) ? sd.Special_Discount_Name__c : sd.Name)
-                        + ' is waiting for your approval.', sd.Id, sd.Next_Approver__c);
-                }
-            } else if (old.Status__c == PENDING) {
-                decided.put(sd.Id, sd);
-            }
-        }
-        if (!opened.isEmpty()) {
-            insert opened;
-        }
-        if (!decided.isEmpty()) {
-            List<Special_Discount_Approval__c> rows = [
-                SELECT Id, Special_Discount__c, User__c FROM Special_Discount_Approval__c
-                WHERE Special_Discount__c IN :decided.keySet() AND Status__c = 'Pending'
-            ];
-            for (Special_Discount_Approval__c row : rows) {
-                Special_Discount__c sd = decided.get(row.Special_Discount__c);
-                row.Status__c = sd.Status__c == APPROVED ? 'Approved' : sd.Status__c == REJECTED ? 'Rejected' : 'Cancelled';
-                row.Action_Date_Time__c = System.now();
-                row.User__c = sd.Status__c == DRAFT ? row.User__c : UserInfo.getUserId();
-                row.Comments__c = sd.Status__c == REJECTED ? sd.Rejection_Comments__c : latestComments(sd.Id);
-            }
-            update rows;
-            for (Special_Discount__c sd : decided.values()) {
-                if (sd.Status__c == APPROVED || sd.Status__c == REJECTED) {
-                    OpportunitySalesFlow.notify('Special discount ' + sd.Status__c.toLowerCase(),
-                        (String.isNotBlank(sd.Special_Discount_Name__c) ? sd.Special_Discount_Name__c : sd.Name) + ' was '
-                        + sd.Status__c.toLowerCase() + ' by the Financial Controller.', sd.Id, sd.OwnerId);
-                }
+            String name = String.isNotBlank(sd.Special_Discount_Name__c) ? sd.Special_Discount_Name__c : sd.Name;
+            if (sd.Status__c == PENDING && sd.Next_Approver__c != null) {
+                OpportunitySalesFlow.notify('Special discount to approve', name + ' is waiting for your approval.', sd.Id, sd.Next_Approver__c);
+            } else if (old.Status__c == PENDING && (sd.Status__c == APPROVED || sd.Status__c == REJECTED)) {
+                OpportunitySalesFlow.notify('Special discount ' + sd.Status__c.toLowerCase(), name + ' was ' + sd.Status__c.toLowerCase()
+                    + ' by the Financial Controller.', sd.Id, sd.OwnerId);
             }
         }
     }
 
-    /** A special discount's units are fixed while it is with the approver and once it is approved. */
+    /** A special discount's units are fixed while it is with the approver; once it is approved only an admin can change them. */
     public static void guardSpecialUnits(List<Special_Discount_Unit__c> records) {
         Set<Id> parents = new Set<Id>();
         for (Special_Discount_Unit__c u : records) {
             parents.add(u.Special_Discount__c);
         }
-        Map<Id, Special_Discount__c> status = new Map<Id, Special_Discount__c>([
-            SELECT Id, Status__c FROM Special_Discount__c WHERE Id IN :parents
+        Map<Id, Special_Discount__c> closed = new Map<Id, Special_Discount__c>([
+            SELECT Id, Status__c FROM Special_Discount__c WHERE Id IN :parents AND Status__c IN :TAKES_UNITS
         ]);
+        if (closed.isEmpty()) {
+            return;
+        }
+        Boolean admin = isAdmin();
         for (Special_Discount_Unit__c u : records) {
-            Special_Discount__c parent = status.get(u.Special_Discount__c);
-            if (parent != null && (parent.Status__c == PENDING || parent.Status__c == APPROVED)) {
-                u.addError('The units of a special discount that is ' + parent.Status__c.toLowerCase()
-                    + ' cannot change. Create a new special discount instead.');
+            Special_Discount__c parent = closed.get(u.Special_Discount__c);
+            if (parent != null && parent.Status__c == PENDING) {
+                u.addError('The units of a special discount that is pending approval cannot change. Create a new special discount instead.');
+            } else if (parent != null && !admin) {
+                u.addError(ADMIN_ONLY);
             }
         }
+    }
+
+    /**
+     * A unit can be in only one special discount at a time: refuses the saved special discounts, or unit tags, whose
+     * units are in another one that is approved or with the approver for any of the same days. Runs after the save, so
+     * the tags read here already have the new status, dates and units. A special discount without both dates never
+     * applies, so it takes no unit.
+     */
+    public static void refuseSecondSpecial(List<SObject> records) {
+        if (records.isEmpty()) {
+            return;
+        }
+        Map<Id, SObject> saved = new Map<Id, SObject>(records);
+        Set<Id> units = new Set<Id>();
+        for (Special_Discount_Unit__c tag : [
+            SELECT Unit__c FROM Special_Discount_Unit__c
+            WHERE Unit__c != null AND (Id IN :saved.keySet() OR Special_Discount__c IN :saved.keySet())
+        ]) {
+            units.add(tag.Unit__c);
+        }
+        Map<Id, List<Special_Discount_Unit__c>> tagsByUnit = new Map<Id, List<Special_Discount_Unit__c>>();
+        for (Special_Discount_Unit__c tag : [
+            SELECT Unit__c, Unit__r.Name, Unit__r.Unit_Name_Code__c, Special_Discount__c, Special_Discount__r.Name,
+                   Special_Discount__r.Special_Discount_Name__c, Special_Discount__r.Status__c,
+                   Special_Discount__r.Start_Date__c, Special_Discount__r.End_Date__c
+            FROM Special_Discount_Unit__c
+            WHERE Unit__c IN :units AND Special_Discount__r.Status__c IN :TAKES_UNITS
+              AND Special_Discount__r.Start_Date__c != null AND Special_Discount__r.End_Date__c != null
+            ORDER BY Unit__r.Unit_Name_Code__c
+        ]) {
+            if (!tagsByUnit.containsKey(tag.Unit__c)) {
+                tagsByUnit.put(tag.Unit__c, new List<Special_Discount_Unit__c>());
+            }
+            tagsByUnit.get(tag.Unit__c).add(tag);
+        }
+        // By saved record: the other special discounts, each with the units they have in common
+        Map<Id, Map<String, List<String>>> taken = new Map<Id, Map<String, List<String>>>();
+        for (List<Special_Discount_Unit__c> tags : tagsByUnit.values()) {
+            for (Special_Discount_Unit__c tag : tags) {
+                Id mine = saved.containsKey(tag.Id) ? tag.Id : tag.Special_Discount__c;
+                if (!saved.containsKey(mine)) {
+                    continue;
+                }
+                for (Special_Discount_Unit__c other : tags) {
+                    if (other.Special_Discount__c == tag.Special_Discount__c
+                            || !overlaps(tag.Special_Discount__r.Start_Date__c, tag.Special_Discount__r.End_Date__c,
+                                         other.Special_Discount__r.Start_Date__c, other.Special_Discount__r.End_Date__c)) {
+                        continue;
+                    }
+                    if (!taken.containsKey(mine)) {
+                        taken.put(mine, new Map<String, List<String>>());
+                    }
+                    String offer = describe(other.Special_Discount__r);
+                    if (!taken.get(mine).containsKey(offer)) {
+                        taken.get(mine).put(offer, new List<String>());
+                    }
+                    taken.get(mine).get(offer).add(String.isBlank(tag.Unit__r.Unit_Name_Code__c) ? tag.Unit__r.Name : tag.Unit__r.Unit_Name_Code__c);
+                }
+            }
+        }
+        for (Id mine : taken.keySet()) {
+            List<String> found = new List<String>();
+            for (String offer : taken.get(mine).keySet()) {
+                found.add(firstFew(taken.get(mine).get(offer)) + ' in ' + offer);
+            }
+            saved.get(mine).addError('A unit can be in only one special discount at a time. Already taken on these dates: '
+                + String.join(found, '; ') + '. Leave these units out or change the dates.');
+        }
+    }
+
+    /** 'SD-00002 New Year Offer (approved, 30 Dec 2026 to 31 Mar 2027)' */
+    private static String describe(Special_Discount__c sd) {
+        return sd.Name + (String.isBlank(sd.Special_Discount_Name__c) ? '' : ' ' + sd.Special_Discount_Name__c)
+            + ' (' + sd.Status__c.toLowerCase() + ', ' + CommissionFormat.dateText(sd.Start_Date__c)
+            + ' to ' + CommissionFormat.dateText(sd.End_Date__c) + ')';
+    }
+
+    private static String firstFew(List<String> units) {
+        List<String> named = new List<String>();
+        for (Integer i = 0; i < Math.min(units.size(), UNITS_NAMED); i++) {
+            named.add(units[i]);
+        }
+        return String.join(named, ', ') + (units.size() > UNITS_NAMED ? ' and ' + (units.size() - UNITS_NAMED) + ' more' : '');
     }
 
     // ------------------------------------------------------------ Discount Master
@@ -205,7 +289,7 @@ public without sharing class DiscountGovernance {
                 activeByProject.put(dm.Project__c, new List<Discount_Master__c>());
             }
             for (Discount_Master__c other : activeByProject.get(dm.Project__c)) {
-                if (overlaps(dm, other)) {
+                if (overlaps(dm.Start_Date__c, dm.End_Date__c, other.Start_Date__c, other.End_Date__c)) {
                     dm.Active__c.addError('Another active discount flow of this project, ' + (other.Name == null ? 'in this save' : other.Name)
                         + ', covers the same dates. Change the dates or deactivate it first.');
                     break;
@@ -213,14 +297,6 @@ public without sharing class DiscountGovernance {
             }
             activeByProject.get(dm.Project__c).add(dm);
         }
-    }
-
-    /** Whether two validity periods share a day; a blank start or end is open-ended. */
-    @TestVisible
-    private static Boolean overlaps(Discount_Master__c a, Discount_Master__c b) {
-        Boolean aEndsBeforeB = a.End_Date__c != null && b.Start_Date__c != null && a.End_Date__c < b.Start_Date__c;
-        Boolean bEndsBeforeA = b.End_Date__c != null && a.Start_Date__c != null && b.End_Date__c < a.Start_Date__c;
-        return !aEndsBeforeB && !bEndsBeforeA;
     }
 
     public static void afterMaster(List<Discount_Master__c> records, Map<Id, Discount_Master__c> oldMap) {
@@ -269,13 +345,14 @@ public without sharing class DiscountGovernance {
         return OpportunitySalesFlow.userForRoles(FC_ROLES);
     }
 
-    private static String latestComments(Id targetId) {
-        for (ProcessInstanceStep step : [
-            SELECT Comments FROM ProcessInstanceStep
-            WHERE ProcessInstance.TargetObjectId = :targetId ORDER BY CreatedDate DESC LIMIT 1
-        ]) {
-            return step.Comments;
-        }
-        return null;
+    private static Boolean isAdmin() {
+        return [SELECT COUNT() FROM Profile WHERE Id = :UserInfo.getProfileId() AND Name IN :ADMIN_PROFILES] > 0;
+    }
+
+    /** Whether two validity periods share a day; a blank start or end is open-ended. */
+    private static Boolean overlaps(Date startA, Date endA, Date startB, Date endB) {
+        Boolean aEndsBeforeB = endA != null && startB != null && endA < startB;
+        Boolean bEndsBeforeA = endB != null && startA != null && endB < startA;
+        return !aEndsBeforeB && !bEndsBeforeA;
     }
 }

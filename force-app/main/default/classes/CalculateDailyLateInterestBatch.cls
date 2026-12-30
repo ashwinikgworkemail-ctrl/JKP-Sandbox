@@ -42,12 +42,13 @@ public without sharing class CalculateDailyLateInterestBatch
         }
 
         return Database.getQueryLocator([
-            SELECT Id, Opportunity__c, Due_Date__c, Total_Due_Amount__c,Payment_Scheme_Installment__r.Payment_Schedule_Master__r.Apply_Late_Interest__c
+            SELECT Id, Opportunity__c, Due_Date__c, Total_Due_Amount__c, Apply_Late_Interest__c, Payment_Scheme_Installment__r.Payment_Schedule_Master__r.Apply_Late_Interest__c
             FROM Payment_Schedule__c
             WHERE Due_Date__c != null
               AND Due_Date__c < :calcDate
               AND Total_Due_Amount__c > 0
-              AND Payment_Scheme_Installment__r.Payment_Schedule_Master__r.Apply_Late_Interest__c = true
+              AND (Payment_Scheme_Installment__r.Payment_Schedule_Master__r.Apply_Late_Interest__c = true
+                   OR Apply_Late_Interest__c = true)
               AND Opportunity__r.Project__c != null
             //   AND (Opportunity__r.Project__r.Allowed_Days_To_Calculate_Late_Interest__c = null
             //        OR Opportunity__r.Project__r.Allowed_Days_To_Calculate_Late_Interest__c >= 0)
@@ -71,7 +72,9 @@ public without sharing class CalculateDailyLateInterestBatch
 
         Map<Id, Late_Interest__c> byScheduleId = new Map<Id, Late_Interest__c>();
         for (Payment_Schedule__c ps : scope) {
-            Boolean applies = ps.Payment_Scheme_Installment__r?.Payment_Schedule_Master__r?.Apply_Late_Interest__c;
+            // Set on the milestone, or on the tranche itself (a customization, or an installment named on a special plan).
+            Boolean applies = ps.Apply_Late_Interest__c
+                || ps.Payment_Scheme_Installment__r?.Payment_Schedule_Master__r?.Apply_Late_Interest__c == true;
 
             if (!isEligible(ps.Due_Date__c, ps.Total_Due_Amount__c, applies,  calculationDate)) {
                 notEligibleCount++;

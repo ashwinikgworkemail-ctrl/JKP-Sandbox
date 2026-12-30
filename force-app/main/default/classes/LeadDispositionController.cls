@@ -12,6 +12,12 @@ public with sharing class LeadDispositionController {
 
     @AuraEnabled
     public static Call_Disposition__c saveDisposition(Id leadId,String subject,String description,String disposition,DateTime callDateTime, DateTime followUpDateTime,  String lossReason, String otherLossReason,String purchasePurpose,String unitType, Integer unitSize,String purchaseTimeline, String assessBudget,String assessFinanceReadiness) {
+        // A call is recorded after it was made; a minute is allowed for the difference between the clocks
+        if (callDateTime != null && callDateTime > System.now().addMinutes(1)) {
+            AuraHandledException future = new AuraHandledException('Call Date Time cannot be in the future.');
+            future.setMessage('Call Date Time cannot be in the future.');
+            throw future;
+        }
         Call_Disposition__c cd = new Call_Disposition__c();
         cd.Lead__c = leadId;
         cd.Subject__c = subject;
@@ -22,6 +28,8 @@ public with sharing class LeadDispositionController {
         system.debug('LeadDispositionController.saveDisposition: ' + cd);
 
         insert cd;
+        // The lead was called: the task that asked for the call is done (a new follow-up is raised below when needed)
+        LeadLogicController.closeLeadTasks(new Set<Id>{ leadId }, LeadLogicController.CALL_TASKS);
 
         Lead lead = [ SELECT Id, Status,OwnerId,Lead_Follow_Up_DateTime__c,Follow_Up_count__c,Total_Follow_Up_count__c,Lead_Assigned_Date_Time__c FROM Lead WHERE Id = :leadId ];
 

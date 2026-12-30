@@ -781,6 +781,55 @@ public without sharing class Case_DeedOfAssignment {
     }
 
     // =========================================================================
+    // 1a. A REJECTION NEEDS A COMMENT (Called by CaseTrigger, before update)
+    // =========================================================================
+    /**
+     * BRD DOA 06.4 and D-4: "COMMENTS ARE MANDATORY on rejection - a rejection cannot be saved without
+     * them". The standard approval screen lets an approver reject with the comment box empty, so the
+     * check is made on the save the rejection causes: the approval's final rejection action sets DOA
+     * Approval Status to Rejected, and by then the approver's own step is on record. If that step has
+     * no comment the save is refused, the error shows on the approval screen and the request stays
+     * with the approver. A dual approval can carry a second step at the same moment (the other
+     * approver's request withdrawn, "No Response"), so only the step whose status is Rejected counts.
+     * Status changed by hand, with no approval behind it, is left alone.
+     */
+    public static void requireRejectionComment(List<Case> newCases, Map<Id, Case> oldMap) {
+        if (oldMap == null) {
+            return;
+        }
+        Map<Id, Case> rejected = new Map<Id, Case>();
+        for (Case c : newCases) {
+            Case before = oldMap.get(c.Id);
+            if (before != null && isDOACase(c.Type) && c.DOA_Approval_Status__c == 'Rejected'
+                    && before.DOA_Approval_Status__c != 'Rejected') {
+                rejected.put(c.Id, c);
+            }
+        }
+        if (rejected.isEmpty()) {
+            return;
+        }
+        // The latest approval of each case only; an older round's comment says nothing about this one
+        Set<Id> seen = new Set<Id>();
+        for (ProcessInstance approval : [
+            SELECT TargetObjectId,
+                   (SELECT Comments FROM Steps WHERE StepStatus = 'Rejected' ORDER BY CreatedDate DESC LIMIT 1)
+            FROM ProcessInstance
+            WHERE TargetObjectId IN :rejected.keySet()
+              AND ProcessDefinition.DeveloperName = 'DOA_Financial_Dual_Approval'
+            WITH SYSTEM_MODE
+            ORDER BY CreatedDate DESC
+        ]) {
+            if (!seen.add(approval.TargetObjectId) || approval.Steps.isEmpty()) {
+                continue;
+            }
+            if (String.isBlank(approval.Steps[0].Comments)) {
+                rejected.get(approval.TargetObjectId).addError('Please enter a comment before rejecting. '
+                    + 'It goes back to Customer Service with the case and should say what must be corrected.');
+            }
+        }
+    }
+
+    // =========================================================================
     // 2. AFTER APPROVAL / REJECTION: handleAfterApproval
     // =========================================================================
     public static void handleAfterApproval(List<Case> newCases, Map<Id, Case> oldMap) {
