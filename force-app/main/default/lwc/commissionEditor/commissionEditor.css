@@ -1,0 +1,272 @@
+@import 'c/commissionStyles';
+
+/* Layout of the editor screen only (the mock-up editor.html); every colour, radius, shadow and spacing step comes
+   from commissionStyles. The grey panel around it (.screen) belongs to commissionSetup, which wraps every view in it.
+   The screen is one reading column: the checklist rail on the left, the cards on the right, and inside a card the
+   cards run the full width of the screen, with the figure columns kept to a fixed width so they stay lined up. */
+.editor {
+    min-height: 12rem;
+    /* The John Keells blues: the mark itself is #002d6a, the lighter step and the pale tint come from the site */
+    --jkp-blue: #002d6a;
+    --jkp-blue-lift: #0a4186;
+    --jkp-blue-deep: #001f4b;
+    --jkp-steel: #2c4e6a;
+    --jkp-tint: #eceff6;
+    --jkp-orange: #e8821e;
+    --jkp-orange-lift: #f7a93e;
+}
+/* The title sits on the page's left edge, in line with the checklist card and the footer bar below it;
+   the way back is a quiet line above it rather than something the title has to make room for. */
+.pagehead { margin-bottom: var(--gap-4); align-items: center; }
+.pagehead .headmain { min-width: 0; }
+.pagehead .back { display: inline-flex; align-items: center; margin-bottom: 4px; padding: 2px 6px 2px 0; border-radius: var(--r-sm); font-size: 12.5px; font-weight: 600; line-height: 1.25; color: var(--muted); transition: color var(--ease); }
+.pagehead .back:hover { color: var(--blue); text-decoration: none; }
+.pagehead .titlerow { gap: 9px; }
+.cols { display: flex; align-items: stretch; gap: var(--gap-3); }
+.main { flex: 1 1 auto; min-width: 0; }
+.card { padding: 15px 18px 17px; }
+.card + .card { margin-top: var(--gap-3); }
+/* A section title with a hairline under it: every card reads as a block of its own */
+.card > .sectitle { margin: -15px -18px 15px; padding: 12px 18px 11px; font-size: 15.5px; border-bottom: 1px solid #d9e0ee; background: linear-gradient(180deg, #f7f9fd, var(--jkp-tint)); border-radius: var(--r-lg) var(--r-lg) 0 0; color: var(--jkp-blue); }
+.card > .sectitle .n { width: 23px; height: 23px; border-radius: 50%; }
+.card.off > .sectitle { background: linear-gradient(180deg, #fbfcfd, #f4f6fa); border-bottom-color: var(--line-soft); color: var(--jkp-steel); }
+/* Orange says a section is still open, blue says it is done: the same two colours the rail uses */
+.card > .sectitle .n { background: linear-gradient(140deg, var(--jkp-blue-lift), var(--jkp-blue)); box-shadow: 0 2px 5px rgba(0, 31, 75, 0.32); }
+.card.attn > .sectitle .n { background: linear-gradient(140deg, var(--jkp-orange-lift), var(--jkp-orange)); box-shadow: 0 2px 5px rgba(201, 110, 10, 0.32); }
+.card.done > .sectitle .n { background: linear-gradient(140deg, var(--jkp-blue-lift), var(--jkp-blue)); box-shadow: 0 2px 5px rgba(0, 31, 75, 0.32); }
+/* A section with something still open is marked in its own header, not with a bar down the edge of the card:
+   five open sections should read as work still to do, not as five errors. */
+.card.attn { border-color: var(--line); box-shadow: var(--shadow-card); }
+.card.attn > .sectitle, .card.done > .sectitle { background: linear-gradient(180deg, #fcfdff, #f4f7fc); }
+.card.attn > .sectitle { border-bottom-color: #e6ebf4; }
+.ico { flex: none; width: 14px; height: 14px; }
+.ok-text { display: flex; align-items: center; gap: 6px; }
+.loadstate { display: flex; align-items: center; gap: var(--gap-3); min-height: 8rem; position: relative; padding-left: 4rem; }
+.stateactions { margin-top: var(--gap-3); }
+.assistive { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; opacity: 0; }
+.plainlist { list-style: none; margin: 0; padding: 0; }
+
+/* Notes above the form */
+.note.banner, .alerts .note { margin-bottom: var(--gap-2); }
+.editor > .note { margin-bottom: var(--gap-2); }
+
+/* Buttons are real buttons */
+button { font-family: inherit; cursor: pointer; }
+button[disabled] { cursor: default; }
+button.link { background: none; border: 0; padding: 0; }
+button.link:hover { text-decoration: underline; }
+button.link.back { padding-right: var(--gap-3); }
+button:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
+
+/* Checklist rail: a blue panel that runs the whole height of the page, the way a portal carries its
+   navigation. The panel is full height; what is inside it stays in view while the form scrolls. */
+.rail { position: static; }
+.rail .card { min-height: 100%; padding: 0; background: linear-gradient(168deg, var(--jkp-blue-lift) 0%, var(--jkp-blue) 46%, var(--jkp-blue-deep) 100%); border-color: #001a40; box-shadow: 0 10px 26px rgba(0, 26, 64, 0.3); }
+/* The mark sits on white at the head of the rail, the way a portal carries its brand above its navigation */
+.brand { display: flex; align-items: center; gap: 10px; padding: 11px 13px; background: #fff; border-radius: var(--r-lg) var(--r-lg) 0 0; }
+.brandmark { position: relative; flex: none; display: flex; overflow: hidden; border-radius: 7px; animation: markin 600ms cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+.brandmark img { display: block; width: auto; height: 46px; animation: logoin 760ms 120ms cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+/* A slow sheen crosses the mark now and then, so the brand has a little life without ever demanding attention */
+.brandmark::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255, 255, 255, 0) 38%, rgba(255, 255, 255, 0.72) 50%, rgba(255, 255, 255, 0) 62%); transform: translateX(-130%); animation: sheen 6.5s 1.6s ease-in-out infinite; }
+.brandname { font-size: 12.5px; font-weight: 700; line-height: 1.25; color: var(--jkp-blue); letter-spacing: 0.01em; animation: namein 700ms 200ms ease both; }
+@keyframes markin { from { opacity: 0; transform: translateY(-7px) scale(0.88); } to { opacity: 1; transform: none; } }
+@keyframes logoin { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: none; } }
+@keyframes namein { from { opacity: 0; transform: translateX(-7px); } to { opacity: 1; transform: none; } }
+@keyframes sheen { 0%, 74% { transform: translateX(-130%); } 90%, 100% { transform: translateX(130%); } }
+@media (prefers-reduced-motion: reduce) {
+    .brandmark, .brandmark img, .brandname, .brandmark::after { animation: none; }
+}
+.rail .railinner { position: sticky; top: var(--gap-2); display: flex; flex-direction: column; }
+.rail .railhead { padding: 14px 13px 13px; border-bottom: 1px solid rgba(255, 255, 255, 0.18); }
+.rail .sectitle { margin: 0 0 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: rgba(255, 255, 255, 0.72); }
+.rail .progress { height: 6px; border-radius: var(--r-pill); background: rgba(255, 255, 255, 0.22); overflow: hidden; }
+.rail .progress .fill { display: block; height: 100%; border-radius: var(--r-pill); background: linear-gradient(90deg, var(--jkp-orange-lift), var(--jkp-orange)); transition: width var(--ease); }
+.rail .progtext { margin-top: 8px; font-size: 11.5px; line-height: 1.3; color: rgba(255, 255, 255, 0.86); font-variant-numeric: tabular-nums; }
+.rail .steps { padding: 8px 7px; }
+.checkitem + .checkitem { margin-top: 2px; }
+button.check { width: 100%; border: 0; background: none; text-align: left; color: #fff; padding: 8px 9px; border-radius: var(--r-md); transition: background-color var(--ease), color var(--ease); }
+button.check:hover { background: rgba(255, 255, 255, 0.14); }
+button.check:hover .what { color: #fff; }
+.check .what { line-height: 1.3; overflow-wrap: anywhere; font-weight: 600; color: rgba(255, 255, 255, 0.94); }
+.check.todo .what { font-weight: 700; color: #fff; }
+.check.off .what { font-weight: 600; color: rgba(255, 255, 255, 0.68); }
+.check .mark svg { width: 10px; height: 10px; }
+/* The marks carry the theme: orange for something still open, white for done, a quiet outline for not paid */
+.check .mark { color: var(--jkp-blue); background: #fff; box-shadow: none; }
+.check .mark.todo { color: #8a4a03; background: #ffcf8d; box-shadow: none; }
+.check .mark.off { color: rgba(255, 255, 255, 0.82); background: rgba(255, 255, 255, 0.16); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.3); }
+.check .state { border-color: #f6c889; background: #fff3e1; color: #8a4a03; }
+.check .state.quiet { border-color: rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.16); color: rgba(255, 255, 255, 0.88); font-weight: 600; }
+/* The first thing to do in that card, quietly, under its name; two lines at most so eight open items still fit */
+.checkitem .first { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: -3px 9px 7px 34px; font-size: 11.5px; line-height: 1.35; color: rgba(255, 255, 255, 0.76); }
+.rail .foot { margin: 6px 0 0; padding: 11px 13px 13px; border-top: 1px solid rgba(255, 255, 255, 0.18); line-height: 1.35; color: rgba(255, 255, 255, 0.88); text-wrap: balance; }
+
+/* A field with an issue: red border on the Lightning input inside */
+.fld { min-width: 0; }
+.haserror {
+    --slds-c-input-color-border: var(--red);
+    --slds-c-input-shadow: 0 0 0 2px rgba(186, 5, 23, 0.12);
+    --sds-c-input-color-border: var(--red);
+    --sds-c-input-shadow: 0 0 0 2px rgba(186, 5, 23, 0.12);
+}
+.error-text { display: block; margin-top: 3px; }
+fieldset.plain { border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset.plain legend { padding: 0; margin-bottom: 3px; }
+
+/* The primary action and the links wear the brand blue rather than the platform's */
+.btn.primary { background: linear-gradient(180deg, var(--jkp-blue-lift), var(--jkp-blue)); border-color: var(--jkp-blue-deep); box-shadow: 0 3px 9px rgba(0, 31, 75, 0.3); }
+.btn.primary:hover { background: linear-gradient(180deg, var(--jkp-blue), var(--jkp-blue-deep)); border-color: var(--jkp-blue-deep); }
+button.link { color: var(--jkp-blue); }
+.pagehead .back:hover { color: var(--jkp-blue); }
+.pagehead h1 { color: var(--jkp-blue); }
+
+/* The allocation bar in the brand's colours */
+.bar .seg.a { background: linear-gradient(180deg, var(--jkp-blue-lift), var(--jkp-blue)); }
+.bar .seg.b { background: linear-gradient(180deg, #3f77b8, var(--jkp-steel)); }
+.bar .seg.c { background: linear-gradient(180deg, var(--jkp-orange-lift), var(--jkp-orange)); }
+
+/* 1: the project runs as wide as a name needs, the two dates keep the date width */
+.f3 { display: grid; grid-template-columns: minmax(220px, 2fr) minmax(150px, 1fr) minmax(150px, 1fr); justify-content: start; gap: var(--gap-3) var(--gap-4); max-width: 920px; }
+.hintline { margin-top: 6px; min-height: 1px; }
+.hintline .error-text { margin-top: 0; }
+
+/* 3 */
+.settings { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(200px, 1fr) minmax(200px, 1.2fr); justify-content: start; gap: var(--gap-3) var(--gap-4); margin-bottom: 12px; max-width: 920px; }
+.radios { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; min-height: var(--control-h); font-size: 13.5px; }
+.radios .opt { display: flex; align-items: center; gap: 6px; position: relative; cursor: pointer; white-space: nowrap; }
+
+/* The rates table: it runs only as wide as it needs, so the three figures stand beside the designation they
+   belong to instead of at the far edge of the card. The number columns are the same width, so the figures
+   line up in a column. */
+table.rates { width: 100%; min-width: 580px; }
+col.c-pay { width: 44px; }
+col.c-des { width: 216px; }
+col.c-fig { width: 118px; }
+col.c-claim { width: auto; }
+table.rates th, table.rates td { padding: 5px var(--gap-2); }
+table.rates th:first-child, table.rates td:first-child { padding-left: 2px; }
+table.rates th:last-child, table.rates td:last-child { padding-right: 2px; }
+table.rates th.pay, table.rates td.pay { padding-right: 0; }
+table.rates tbody th { font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--ink); white-space: nowrap; vertical-align: middle; }
+table.rates th.fig, table.rates td.fig { white-space: nowrap; vertical-align: middle; font-variant-numeric: tabular-nums lining-nums; }
+table.rates .cell { display: block; width: 100%; max-width: var(--w-num); text-align: left; }
+table.rates td.claim { font-size: 13px; line-height: 1.25; color: var(--muted); white-space: normal; }
+table.rates tr.off th, table.rates tr.off td.claim { color: var(--ink-soft); }
+/* "team total" over the figure it belongs to */
+table.rates .tt { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+table.rates tr.off td { height: 38px; }
+/* The line between two designations is drawn on top of the next one, so what is wrong with a row stays
+   tucked under that row instead of being cut off from it */
+table.rates tbody th, table.rates tbody td { border-bottom: 0; }
+table.rates tbody tr + tr > th, table.rates tbody tr + tr > td { border-top: 1px solid var(--line-soft); }
+table.rates tbody tr.errors > td { border-top: 0; padding-top: 0; padding-bottom: 6px; }
+table.rates tr.errors .errline { margin-top: -2px; }
+table.rates tr.errors .error-text { margin-top: 0; }
+
+/* A manager's target: the figure the team works out, with the sum under it */
+.derived { display: block; min-width: 0; }
+.derived .figure { display: block; font-size: 15px; }
+.figure { font-weight: 700; color: var(--navy); line-height: 1.15; }
+.derived .formula { display: block; white-space: normal; }
+.formula { font-size: 11.5px; line-height: 1.25; color: var(--muted); }
+
+/* Toggles and radios: a real input, drawn as the mock-up's switch and dot */
+.switch { position: relative; display: inline-flex; align-items: center; gap: var(--gap-2); cursor: pointer; }
+.switch input:focus-visible + .toggle, .opt input:focus-visible + .radio, .radio-card input:focus-visible + .radio { outline: 2px solid var(--sky); outline-offset: 2px; }
+.switch input[disabled] + .toggle, .opt input[disabled] + .radio, .radio-card input[disabled] + .radio { opacity: 0.6; }
+.tline { display: flex; align-items: center; gap: var(--gap-2); font-size: 14px; margin-bottom: var(--gap-2); }
+
+/* The team behind a manager's target: one panel per manager designation, one card per manager. It is a part of
+   the rates card, so a hairline joins it to the table above instead of a gap. */
+.teamwrap { display: grid; gap: var(--gap-2); margin-top: var(--gap-3); padding-top: var(--gap-3); border-top: 1px solid var(--line-soft); }
+.teampanel { padding: 9px 11px 11px; border: 1px solid var(--group-line); border-radius: var(--r-md); background: var(--group-bg); }
+.teamhead { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 6px 10px; margin-bottom: var(--gap-2); }
+.teamtitle { margin: 0; font-size: 13.5px; font-weight: 700; letter-spacing: -0.005em; color: var(--navy); }
+.teamsub { line-height: 1.35; }
+.teamhead .working { margin-top: 3px; }
+.teamsum { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; padding: 3px 10px 4px; border: 1px solid var(--group-line); border-radius: var(--r-sm); background: var(--surface); }
+.teamsum .figure { font-size: 16px; }
+.mgrgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: var(--gap-2); align-items: start; }
+.mgrcard { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow-inset); overflow: hidden; }
+.mgrcard.tuned { border-color: var(--amber-line); }
+.mgrhead { display: flex; align-items: center; gap: var(--gap-2); width: 100%; padding: 7px 10px; border: 0; background: var(--surface); color: var(--ink); text-align: left; transition: background-color var(--ease); }
+.mgrhead:hover { background: var(--row-hover); }
+.mgrcard .fold { flex: none; display: flex; width: 14px; height: 14px; color: var(--navy-soft); transition: transform var(--ease); }
+.mgrcard .fold svg { width: 14px; height: 14px; }
+.mgrcard .fold.open { transform: rotate(90deg); }
+.mgrhead .who { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.mgrhead .name { font-weight: 700; color: var(--navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mgrhead .count { line-height: 1.25; }
+.mgrhead .figures { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; max-width: 46%; }
+.mgrhead .figures .figure { font-size: 15px; }
+.mgrhead .formula { text-align: right; }
+.members { border-top: 1px solid var(--line-soft); }
+.member { display: flex; align-items: center; flex-wrap: wrap; gap: 4px var(--gap-2); padding: 5px 10px; border-bottom: 1px solid var(--line-soft); }
+.member:last-child { border-bottom: 0; }
+.member:hover { background: var(--row-alt); }
+.member.set { box-shadow: inset 2px 0 0 var(--amber-line); }
+.member .mname { flex: 1 1 110px; min-width: 110px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.member .mbox { flex: none; width: var(--w-num); }
+.member .mbox.edited { --slds-c-input-color-border: var(--blue); --slds-c-input-shadow: 0 0 0 2px rgba(27, 95, 214, 0.18); --sds-c-input-color-border: var(--blue); }
+.member .mside { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 76px; line-height: 1.2; }
+.member .mark { font-size: 11.5px; font-weight: 600; color: var(--ink-soft); }
+.member .mark.set { color: var(--amber); }
+.member .was { font-size: 11.5px; font-weight: 600; color: var(--blue); }
+.member .reset { flex: none; margin-left: auto; font-size: 12px; }
+.noteam { padding: 7px 10px 8px; border-top: 1px solid var(--line-soft); line-height: 1.35; }
+.teamnote { margin-top: var(--gap-2); }
+
+/* 4: the rate, the contract and when to release stand in one row; the two release choices are one segmented
+   control the width of their words, not two slabs across the card */
+.cp { display: grid; grid-template-columns: 122px max-content; justify-content: start; align-items: start; gap: var(--gap-3) var(--gap-4); }
+.cp .rate { display: flex; align-items: center; gap: 6px; }
+.cp .rate .fld { flex: 0 1 var(--w-num); }
+.rcards { display: inline-flex; max-width: 100%; }
+.radio-card { position: relative; align-items: center; cursor: pointer; }
+.rcards .radio-card { white-space: nowrap; }
+.targetline { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gap-2) var(--gap-5); margin-top: var(--gap-2); min-height: var(--control-h); }
+.targetline .tline { margin-bottom: 0; }
+.field.inline { flex-direction: row; align-items: center; gap: var(--gap-2); }
+.field.inline .fld { width: var(--w-num); }
+/* Its own payout stages are a part of this card: a hairline, not a gap */
+.split { margin-top: var(--gap-3); padding-top: var(--gap-3); border-top: 1px solid var(--line-soft); }
+
+/* 5 and 6 */
+.pair { display: flex; flex-wrap: wrap; gap: var(--card-gap); margin-top: var(--card-gap); align-items: stretch; }
+.pair .card { margin-top: 0; }
+.pair .c5 { flex: 0 1 340px; }
+.pair .c6 { flex: 1 1 300px; min-width: 0; }
+.feeline { display: flex; align-items: flex-end; flex-wrap: wrap; gap: var(--gap-2) var(--gap-3); }
+.feeline .field { width: 168px; }
+.feeline .pill { margin-bottom: 4px; }
+
+.footerbar { margin-top: var(--gap-3); padding: 12px 16px; position: sticky; bottom: 0; z-index: 1; box-shadow: 0 -3px 14px rgba(17, 33, 73, 0.08); }
+.footerbar .actions { flex-wrap: wrap; justify-content: flex-end; }
+.lefttext { margin-right: 4px; text-align: right; }
+
+/* Narrow regions: the checklist moves above the form and the grids stack */
+@media (max-width: 900px) {
+    .cols { flex-direction: column; align-items: stretch; }
+    .rail { position: static; width: 100%; }
+    .main { width: 100%; max-width: none; }
+    .f3, .settings, .cp { grid-template-columns: minmax(0, 1fr); }
+    .rcards { display: flex; }
+}
+
+/* A phone: one manager card at a time, and a person's target under their name */
+@media (max-width: 640px) {
+    .card { padding: 11px 12px 12px; }
+    .teampanel { padding: 9px; }
+    .teamsum { margin-left: auto; }
+    .mgrgrid { grid-template-columns: minmax(0, 1fr); }
+    .member { flex-wrap: wrap; row-gap: 5px; padding: 7px 10px; }
+    .member .mname { flex: 1 1 100%; font-weight: 600; white-space: normal; }
+    .member .mside { width: auto; }
+    .member .reset { margin-left: auto; }
+    .footerbar { flex-wrap: wrap; row-gap: var(--gap-2); }
+    .footerbar .actions { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    button.check, .mgrhead, .mgrcard .fold { transition: none; }
+}

@@ -1,0 +1,324 @@
+/* The Deed of Assignment panel. Colour carries the meaning: green is done, amber is waiting,
+   red is sent back, blue is the step in hand. Nothing here is decoration for its own sake. */
+
+:host {
+    --jk-navy: #16325c;
+    --jk-blue: #0070d2;
+    --jk-ink: #2e3d55;
+    --jk-muted: #6b7688;
+    --jk-line: #e3e8ef;
+    --jk-ok: #16653e;
+    --jk-ok-bg: #e6f4ec;
+    --jk-wait: #8a5a00;
+    --jk-wait-bg: #fdf3e2;
+    --jk-bad: #a82a2a;
+    --jk-bad-bg: #fdecec;
+    --jk-go-bg: #eaf3fc;
+}
+
+.guide {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 0.75rem 0.85rem 0.85rem;
+}
+
+/* ---------- the banner ---------- */
+
+.banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    padding: 0.6rem 0.75rem;
+    border-radius: 0.5rem;
+    border-left: 4px solid var(--jk-blue);
+    background: var(--jk-go-bg);
+}
+
+.banner_ok   { background: var(--jk-ok-bg);   border-left-color: var(--jk-ok); }
+.banner_wait { background: var(--jk-wait-bg); border-left-color: #c47d00; }
+.banner_bad  { background: var(--jk-bad-bg);  border-left-color: var(--jk-bad); }
+
+.banner-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 1.5rem;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin-top: 0.1rem;
+    border-radius: 50%;
+    background: var(--jk-blue);
+}
+
+.banner_ok   .banner-icon { background: var(--jk-ok); }
+.banner_wait .banner-icon { background: #c47d00; }
+.banner_bad  .banner-icon { background: var(--jk-bad); }
+
+.banner-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+}
+
+.banner-stage {
+    font-size: 0.95rem;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--jk-navy);
+    overflow-wrap: anywhere;
+}
+
+.banner-next {
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: var(--jk-ink);
+    overflow-wrap: anywhere;
+}
+
+/* ---------- rejection ---------- */
+
+.rejected {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.65rem 0.8rem;
+    border-radius: 0.4rem;
+    background: var(--jk-bad-bg);
+    border: 1px solid #f3c9c9;
+}
+
+.rejected-title {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--jk-bad);
+}
+
+.rejected-body {
+    font-size: 0.82rem;
+    line-height: 1.45;
+    color: var(--jk-ink);
+    overflow-wrap: anywhere;
+}
+
+/* ---------- the two facts ---------- */
+
+.facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.fact {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex: 1 1 10rem;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid var(--jk-line);
+    border-radius: 0.4rem;
+    background: #fff;
+}
+
+.fact-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--jk-muted);
+}
+
+.fact-value {
+    margin-left: auto;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--jk-navy);
+}
+
+.pill {
+    margin-left: auto;
+    padding: 0.1rem 0.55rem;
+    border-radius: 1rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    background: #eef1f6;
+    color: var(--jk-muted);
+    white-space: nowrap;
+}
+
+.pill_ok   { background: var(--jk-ok-bg);   color: var(--jk-ok); }
+.pill_wait { background: var(--jk-wait-bg); color: var(--jk-wait); }
+.pill_bad  { background: var(--jk-bad-bg);  color: var(--jk-bad); }
+
+/* ---------- documents ---------- */
+
+.docs {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    padding: 0.5rem 0.6rem 0.55rem;
+    border: 1px solid var(--jk-line);
+    border-radius: 0.4rem;
+    background: #fff;
+}
+
+.docs-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.docs-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--jk-muted);
+}
+
+.docs-count {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--jk-navy);
+}
+
+.docs-count_ok { color: var(--jk-ok); }
+
+.bar {
+    height: 7px;
+    border-radius: 4px;
+    background: #e9edf3;
+    overflow: hidden;
+}
+
+.bar-fill {
+    display: block;
+    height: 100%;
+    border-radius: 4px;
+    background: linear-gradient(90deg, #4aa3f0, var(--jk-blue));
+    transition: width 0.25s ease;
+}
+
+.bar-fill_ok { background: linear-gradient(90deg, #44b07a, var(--jk-ok)); }
+
+.docs-note {
+    margin: 0;
+    font-size: 0.75rem;
+    color: var(--jk-muted);
+}
+
+/* ---------- the steps ---------- */
+
+.steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
+    gap: 0.15rem 0.9rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.step {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.55rem;
+    padding: 0.35rem 0;
+    border-top: 1px solid var(--jk-line);
+}
+
+/* The first row needs no rule above it; the grid supplies the rest. */
+.step:nth-child(1),
+.step:nth-child(2) { border-top: none; }
+
+.marker {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 1.25rem;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin-top: 0.05rem;
+    border-radius: 50%;
+    border: 2px solid var(--jk-line);
+    background: #fff;
+    z-index: 1;
+}
+
+.marker-num {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--jk-muted);
+}
+
+.step_done .marker    { background: var(--jk-ok); border-color: var(--jk-ok); }
+.step_current .marker { background: #fff; border-color: var(--jk-blue); box-shadow: 0 0 0 3px rgba(0,112,210,0.15); }
+.step_current .marker-num { color: var(--jk-blue); }
+
+.step-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
+}
+
+.step-label {
+    font-size: 0.83rem;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--jk-ink);
+    overflow-wrap: anywhere;
+}
+
+.step_done .step-label    { color: var(--jk-muted); font-weight: 500; }
+.step_current .step-label { color: var(--jk-navy); font-weight: 700; }
+
+.step-detail {
+    font-size: 0.74rem;
+    line-height: 1.35;
+    color: var(--jk-muted);
+    overflow-wrap: anywhere;
+}
+
+.step-now {
+    margin-left: auto;
+    align-self: center;
+    padding: 0.05rem 0.45rem;
+    border-radius: 1rem;
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--jk-blue);
+    background: var(--jk-go-bg);
+    white-space: nowrap;
+}
+/* What to do now - the guidance for this ticket's own sub type. Deliberately plain: dark text on
+   the panel's own background, no colours that could land white on white. */
+.steer {
+    display: block;
+    border: 1px solid #dfe9ec;
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+}
+
+.steer-title {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #6b7a99;
+    padding-bottom: 4px;
+}
+
+.steer-line {
+    display: block;
+    font-size: 13px;
+    line-height: 19px;
+    color: #181818;
+    padding-top: 5px;
+}

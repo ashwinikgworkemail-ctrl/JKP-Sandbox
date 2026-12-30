@@ -1,0 +1,58 @@
+.card-body { min-height: 3rem; padding: 0.25rem 0 0.5rem 0; }
+.count-label { color: #514f4d; margin-right: 0.5rem; }
+
+.task-list { margin: 0; padding: 0; list-style: none; }
+
+.task-row {
+    padding: 0.625rem 1rem;
+    border-bottom: 1px solid #f3f2f2;
+    cursor: pointer;
+}
+.task-row:last-child { border-bottom: none; }
+.task-row:hover { background: #f3f6f9; }
+
+.task-row_overdue { border-left: 3px solid #ba0517; }
+
+.task-main {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.75rem;
+}
+
+.task-subject {
+    font-weight: 600;
+    color: #17457a;
+    min-width: 0;
+}
+
+.task-due { font-size: 0.75rem; color: #514f4d; white-space: nowrap; }
+.task-due_overdue { color: #ba0517; font-weight: 600; }
+
+.task-meta {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    margin-top: 0.25rem;
+}
+
+.task-status { font-size: 0.75rem; color: #514f4d; }
+
+.task-flag {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #2e844a;
+    background: #e3f2e8;
+    border-radius: 0.75rem;
+    padding: 0.0625rem 0.5rem;
+}
+
+.task-empty, .task-error {
+    margin: 0;
+    padding: 0.75rem 1rem;
+    font-size: 0.8125rem;
+    color: #514f4d;
+}
+.task-error { color: #ba0517; }

@@ -1,0 +1,23 @@
+<template>
+    <lightning-quick-action-panel header="Cancel Sale Order">
+        <template if:true={isLoading}>
+            <div class="slds-is-relative slds-p-around_large">
+                <lightning-spinner alternative-text="Creating Cancellation Case..." size="medium"></lightning-spinner>
+                <p class="slds-text-align_center slds-m-top_medium">Creating Cancellation Case and initiating workflow...</p>
+            </div>
+        </template>
+
+        <template if:false={isLoading}>
+            <p class="slds-text-body_regular slds-p-around_medium">
+                Are you sure you want to initiate a <b>Sale Order Cancellation</b> for this Opportunity?
+                <br/><br/>
+                The system will automatically detect the SPA Stage and trigger the appropriate approval and task pipeline.
+            </p>
+        </template>
+
+        <div slot="footer">
+            <lightning-button variant="neutral" label="Cancel" onclick={handleClose} disabled={isLoading}></lightning-button>
+            <lightning-button variant="brand" label="Confirm & Create" onclick={handleConfirm} class="slds-m-left_x-small" disabled={isLoading}></lightning-button>
+        </div>
+    </lightning-quick-action-panel>
+</template>

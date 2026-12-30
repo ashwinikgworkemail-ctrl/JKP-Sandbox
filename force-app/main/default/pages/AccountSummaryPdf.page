@@ -1,0 +1,273 @@
+<apex:page controller="AccountSummaryPdfController" renderAs="pdf" showHeader="false" sidebar="false" applyBodyTag="false" applyHtmlTag="false" standardStylesheets="false" cache="false">
+<html>
+<head>
+<style>
+    @page { size: A4; margin: 14mm 12mm; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 10px; color: #000; }
+    table { width: 100%; border-collapse: collapse; }
+    td, th { padding: 2px 4px; vertical-align: top; }
+    .r { text-align: right; }
+    .c { text-align: center; }
+    .b { font-weight: bold; }
+    .u { text-decoration: underline; }
+    .gap { height: 14px; }
+    .gap-lg { height: 24px; }
+    .dash { border-top: 2px dashed #000; height: 0; margin: 6px 0; font-size: 1px; line-height: 1px; }
+    .hdr th { font-weight: bold; text-align: center; border-top: 1px solid #000; border-bottom: 1px solid #000; padding: 5px 4px; }
+    .total td { font-weight: bold; border-top: 1px solid #000; border-bottom: 1px solid #000; }
+    .single-top { border-top: 1px solid #000; }
+    .double-bot { border-bottom: 3px double #000; }
+    .section-title { font-weight: bold; padding: 4px 0; }
+    .footer { text-align: center; margin-top: 30px; }
+</style>
+</head>
+<body>
+
+<apex:outputPanel rendered="{!NOT(hasData)}">
+    <p>Unable to generate the account summary.</p>
+</apex:outputPanel>
+
+<apex:outputPanel rendered="{!hasData}">
+
+    <!-- ===== Company / project / customer ===== -->
+    <div class="b">{!companyName}</div>
+    <div class="b">{!projectName}</div>
+    <div class="gap"></div>
+    <div class="u">Payment Statement</div>
+    <div class="gap"></div>
+    <div class="b">Date: {!statementDate}</div>
+    <div>{!accountName}</div>
+    <div>{!accountAddress}</div>
+
+    <!-- ===== SPA / unit / price (right hand side) ===== -->
+    <table>
+        <tr>
+            <td style="width:45%;"></td>
+            <td style="width:30%;" class="b">SPA Status</td>
+            <td style="width:25%;">{!spaStatus}</td>
+        </tr>
+        <tr>
+            <td></td>
+            <td class="b">Apartment Tower/Block Number</td>
+            <td>{!blockName}</td>
+        </tr>
+        <tr>
+            <td></td>
+            <td class="b">Apartment Unit</td>
+            <td>{!unitCode}</td>
+        </tr>
+    </table>
+
+    <div class="gap"></div>
+
+    <table>
+        <tr>
+            <td style="width:45%;"></td>
+            <td style="width:30%;"></td>
+            <td style="width:25%; border-bottom:1px solid #000;" class="r b">{!currencyCode}</td>
+        </tr>
+        <tr>
+            <td></td>
+            <td>Purchase Price</td>
+            <td class="r">{!purchasePrice}</td>
+        </tr>
+        <tr>
+            <td></td>
+            <td>Add - Car Park</td>
+            <td class="r">{!carParkCost}</td>
+        </tr>
+        <tr>
+            <td></td>
+            <td class="b">Purchase Price - including Car Park</td>
+            <td class="r b" style="border-top:1px solid #000; border-bottom:1px solid #000;">{!totalPurchasePrice}</td>
+        </tr>
+    </table>
+
+    <div class="gap-lg"></div>
+
+    <!-- ===== Receipts ===== -->
+    <apex:outputPanel rendered="{!showReceipts}">
+        <div class="section-title">Receipts</div>
+        <table>
+            <tr class="hdr">
+                <th style="width:12%;">Payment Date</th>
+                <th style="width:12%;">Transaction Type</th>
+                <th style="width:16%;">Reference</th>
+                <th style="width:16%;">Payment Value {!foreignCurrencyCode}</th>
+                <th style="width:10%;">Ex. Rate</th>
+                <th style="width:20%;">Equivalent Value {!currencyCode}</th>
+                <th style="width:14%;">% Paid</th>
+            </tr>
+            <apex:repeat value="{!receipts}" var="r">
+                <tr>
+                    <td class="c">{!r.paymentDate}</td>
+                    <td class="c">{!r.transactionType}</td>
+                    <td class="c">{!r.reference}</td>
+                    <td class="c">{!r.paymentValue}</td>
+                    <td class="c">{!r.exRate}</td>
+                    <td class="r">{!r.equivalentValue}</td>
+                    <td class="r">{!r.percentPaid}</td>
+                </tr>
+            </apex:repeat>
+            <tr class="total">
+                <td colspan="5">Total</td>
+                <td class="r">{!receiptsTotal}</td>
+                <td class="r">{!receiptsTotalPercent}</td>
+            </tr>
+        </table>
+        <div class="gap-lg"></div>
+    </apex:outputPanel>
+
+    <!-- ===== Deposits in Escrow Account (only when present) ===== -->
+    <apex:outputPanel rendered="{!showEscrow}">
+        <div class="section-title">Deposits in Escrow Account</div>
+        <table>
+            <tr class="hdr">
+                <th style="width:12%;">Payment Date</th>
+                <th style="width:12%;">Transaction Type</th>
+                <th style="width:16%;">Reference</th>
+                <th style="width:16%;">Payment Value {!foreignCurrencyCode}</th>
+                <th style="width:10%;">Ex. Rate</th>
+                <th style="width:20%;">Equivalent Value {!currencyCode}</th>
+                <th style="width:14%;">% Paid</th>
+            </tr>
+            <apex:repeat value="{!escrowReceipts}" var="e">
+                <tr>
+                    <td class="c">{!e.paymentDate}</td>
+                    <td class="c">{!e.transactionType}</td>
+                    <td class="c">{!e.reference}</td>
+                    <td class="c">{!e.paymentValue}</td>
+                    <td class="c">{!e.exRate}</td>
+                    <td class="r">{!e.equivalentValue}</td>
+                    <td class="r">{!e.percentPaid}</td>
+                </tr>
+            </apex:repeat>
+            <tr class="total">
+                <td colspan="5">Total</td>
+                <td class="r">{!escrowTotal}</td>
+                <td class="r">{!escrowTotalPercent}</td>
+            </tr>
+        </table>
+        <div class="gap-lg"></div>
+    </apex:outputPanel>
+
+    <!-- ===== Total payments ===== -->
+    <table>
+        <tr class="total">
+            <td style="width:66%;">Total Payments</td>
+            <td style="width:20%;" class="r">{!totalPayments}</td>
+            <td style="width:14%;" class="r">{!totalPaymentsPercent}</td>
+        </tr>
+    </table>
+
+    <div class="dash"></div>
+    <table>
+        <tr>
+            <td style="width:66%;"></td>
+            <td style="width:20%; border-bottom:1px solid #000;" class="r b">{!currencyCode}</td>
+            <td style="width:14%;"></td>
+        </tr>
+        <tr>
+            <td>{!demandedLabel}</td>
+            <td class="r">{!demandedAmount}</td>
+            <td></td>
+        </tr>
+        <tr>
+            <td>Payment Received</td>
+            <td class="r">{!paymentReceived}</td>
+            <td></td>
+        </tr>
+        <tr>
+            <td>Balance Due</td>
+            <td class="r single-top">{!balanceDue}</td>
+            <td></td>
+        </tr>
+    </table>
+    <div class="dash"></div>
+
+    <!-- ===== Interest (only when interest accumulated is not 0) ===== -->
+    <apex:outputPanel rendered="{!showInterest}">
+        <div class="gap"></div>
+        <div class="section-title">Interest</div>
+        <div class="dash"></div>
+
+        <table>
+            <tr>
+                <td style="width:80%;">Interest Accumulated to Date</td>
+                <td style="width:20%;" class="r">{!interestAccumulated}</td>
+            </tr>
+        </table>
+
+        <apex:outputPanel rendered="{!hasInterestRows}">
+            <div class="gap"></div>
+            <table>
+                <tr>
+                    <td style="width:6%;"></td>
+                    <td style="width:20%;">Paid</td>
+                    <td style="width:54%;"></td>
+                    <td style="width:20%;"></td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td class="c">Date</td>
+                    <td class="c">Value</td>
+                    <td></td>
+                </tr>
+                <apex:repeat value="{!interestRows}" var="i">
+                    <tr>
+                        <td></td>
+                        <td class="c">{!i.paymentDate}</td>
+                        <td class="c">{!i.value}</td>
+                        <td class="r">{!i.value}</td>
+                    </tr>
+                </apex:repeat>
+                <tr>
+                    <td colspan="3"></td>
+                    <td class="r single-top double-bot">{!interestPaidTotal}</td>
+                </tr>
+            </table>
+        </apex:outputPanel>
+
+        <div class="gap"></div>
+        <table>
+            <tr>
+                <td style="width:80%;">Balance Due in Interest</td>
+                <td style="width:20%;" class="r single-top double-bot">{!interestBalanceDue}</td>
+            </tr>
+        </table>
+        <div class="gap"></div>
+        <div class="dash"></div>
+    </apex:outputPanel>
+
+    <!-- ===== Payment for Customization (only when customization cost is not 0) ===== -->
+    <apex:outputPanel rendered="{!showCustomization}">
+        <div class="gap"></div>
+        <div class="section-title">Payment for Customization</div>
+        <div class="dash"></div>
+        <table>
+            <tr>
+                <td style="width:6%;"></td>
+                <td style="width:74%;">Customization Cost</td>
+                <td style="width:20%;" class="r">{!customizationCost}</td>
+            </tr>
+            <tr>
+                <td></td>
+                <td>Payment Received</td>
+                <td class="r">{!customizationReceived}</td>
+            </tr>
+            <tr>
+                <td></td>
+                <td>Balance Due</td>
+                <td class="r single-top double-bot">{!customizationBalanceDue}</td>
+            </tr>
+        </table>
+        <div class="dash"></div>
+    </apex:outputPanel>
+
+    <div class="footer">This is a computer-generated document and does not require a signature</div>
+
+</apex:outputPanel>
+
+</body>
+</html>
+</apex:page>

@@ -1,0 +1,35 @@
+<template>
+    <div class="slds-p-around_medium">
+        <template lwc:if={alreadyRaised}>
+            <p class="slds-text-color_weak">{alreadyRaised}</p>
+        </template>
+        <template lwc:else>
+            <p class="slds-text-heading_small slds-m-bottom_x-small">{text.heading}</p>
+            <template lwc:if={summary}>
+                <p class="slds-text-body_regular slds-m-bottom_x-small"><strong>{summary}</strong></p>
+            </template>
+            <p class="slds-text-body_small slds-text-color_weak">{text.explain}</p>
+            <template lwc:if={needsReason}>
+                <lightning-textarea
+                    class="slds-m-top_small"
+                    data-id="on-behalf-reason"
+                    label={text.onBehalfLabel}
+                    field-level-help={text.onBehalfHelp}
+                    value={onBehalfReason}
+                    onchange={handleReason}
+                ></lightning-textarea>
+            </template>
+        </template>
+    </div>
+    <footer class="slds-modal__footer slds-p-around_small slds-text-align_right">
+        <lightning-button label={text.cancel} onclick={close} class="slds-m-right_x-small"></lightning-button>
+        <template lwc:if={isEligible}>
+            <lightning-button
+                variant="brand"
+                label={confirmLabel}
+                disabled={confirmDisabled}
+                onclick={handleConfirm}
+            ></lightning-button>
+        </template>
+    </footer>
+</template>

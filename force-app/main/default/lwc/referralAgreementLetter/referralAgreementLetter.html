@@ -1,0 +1,101 @@
+<template>
+    <!-- Step 1: choices -->
+    <div class={formClass}>
+        <lightning-card title="Referral Agreement" icon-name="standard:contract">
+            <div class="slds-p-around_medium">
+                <template if:true={notAllowedRecordType}>
+                    <div class="slds-text-color_error slds-m-bottom_small">
+                         Referral Agreement can only be generated for Channel Partner and Customer Accounts.
+                    </div>
+                </template>
+
+                <div class="type-badge slds-m-bottom_small">
+                    Registration Type: <strong>{registrationType}</strong>
+                </div>
+
+                <!-- <lightning-combobox label="Project" placeholder="Select a project" options={projectOptions}
+                    value={projectId} onchange={handleProject} required></lightning-combobox> -->
+<!-- 
+                <div class="grid slds-m-top_small">
+                    <lightning-input type="date" label="Start Date" value={startDate} onchange={handleStart}></lightning-input>
+                    <lightning-input type="date" label="End Date" value={endDate} onchange={handleEnd} required></lightning-input>
+                </div> -->
+
+                <div class="project-search-container">
+
+                <lightning-input type="search" label="Select Project"  placeholder="Search Project..."  value={projectSearchTerm}
+                    onchange={handleProjectSearch} onfocus={handleProjectFocus} onblur={handleProjectBlur}  required>
+                </lightning-input>
+
+                <template if:true={showProjectDropdown}>
+                    <div class="project-dropdown">
+
+                        <template if:true={hasProjectOptions}>
+                            <template for:each={filteredProjectOptions}  for:item="project">
+                                <div key={project.value} class="project-option"  data-id={project.value}
+                                    data-name={project.label}  onmousedown={handleOptionMouseDown} onclick={handleProjectSelect}>
+                                    {project.label}
+                                </div>
+                            </template>
+                        </template>
+
+                        <template if:false={hasProjectOptions}>
+                            <div class="no-project">
+                                No projects found
+                            </div>
+                        </template>
+                    </div>
+                </template>
+
+            </div>
+
+                <template if:true={isCompany}>
+                    <div class="grid slds-m-top_small">
+                        <!-- <lightning-input type="number" step="0.01" label="Referral Fee (% of Purchase Price)"
+                            value={referralFee} onchange={handleFee}></lightning-input> -->
+                        <lightning-input label="Payment Frequency" value={paymentFrequency}
+                            onchange={handleFrequency}></lightning-input>
+                    </div>
+                </template>
+
+                <div class="details-footer">
+                    <lightning-button label="Close" variant="neutral" onclick={handleCancel}></lightning-button>
+                    <lightning-button label={generateLabel} variant="brand" icon-name="utility:preview"
+                        onclick={handleGenerate} disabled={isGenerateDisabled}></lightning-button>
+                </div>
+            </div>
+        </lightning-card>
+    </div>
+
+    <!-- Step 2: PDF -->
+    <template if:true={showPreviewStep}>
+        <div class="preview-wrapper">
+            <template if:true={isLoading}>
+                <div class="loading-container">
+                    <lightning-spinner alternative-text="Generating document" size="medium"></lightning-spinner>
+                    <p class="loading-text">{loadingMessage}</p>
+                </div>
+            </template>
+            <template if:true={pdfUrl}>
+                <iframe class="pdf-frame" src={pdfUrl} title="Document PDF Preview"></iframe>
+            </template>
+            <template if:true={errorMessage}>
+                <div class="slds-text-color_error slds-p-around_medium">{errorMessage}</div>
+            </template>
+        </div>
+        <div class="footer">
+            <div class="footer-left">
+                <lightning-button label="Back" variant="neutral" icon-name="utility:back" onclick={handleBack}></lightning-button>
+            </div>
+            <div class="footer-right">
+                <lightning-button label="Close" variant="neutral" onclick={handleCancel}></lightning-button>
+                <template if:true={isPartnerContract}>
+                    <lightning-button label="Create Contract" variant="brand" onclick={handleCreateContract} disabled={isSendDisabled}></lightning-button>
+                </template>
+                <template if:false={isPartnerContract}>
+                    <lightning-button label="Send" variant="brand" onclick={handleSend} disabled={isSendDisabled}></lightning-button>
+                </template>
+            </div>
+        </div>
+    </template>
+</template>

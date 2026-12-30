@@ -1,0 +1,34 @@
+.preview-wrapper {
+    height: 75vh;
+    min-height: 500px;
+    position: relative;
+    background: #f4f6f9;
+}
+
+.pdf-frame {
+    width: 100%;
+    height: 100%;
+    border: none;
+}
+
+.loading-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+}
+
+.loading-text {
+    margin-top: 20px;
+    font-size: 14px;
+    color: #444;
+}
+
+.footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    border-top: 1px solid #ddd;
+    background: white;
+}

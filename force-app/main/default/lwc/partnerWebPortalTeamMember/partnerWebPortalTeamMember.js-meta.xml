@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>64.0</apiVersion>
+    <isExposed>false</isExposed>
+    <description>A team member on the Partner Portal: the executive's leads, conversions, site visits, bookings, project performance, recent activity and commission standing.</description>
+</LightningComponentBundle>

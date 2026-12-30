@@ -1,0 +1,84 @@
+<template>
+    <lightning-card title="Pending First Reminders" icon-name="standard:payment_gateway">
+        <div class="slds-p-horizontal_medium slds-p-bottom_medium">
+            <template if:true={isLoading}>
+                <lightning-spinner alternative-text="Loading Payment Schedules"  size="medium">  </lightning-spinner>
+            </template>
+
+            <template if:true={error}>
+                <div class="slds-text-color_error slds-p-around_medium">
+                    {error}
+                </div>
+            </template>
+           
+            <div class="slds-grid slds-grid_align-spread slds-grid_vertical-align-end slds-m-bottom_medium">
+                <div class="slds-col slds-size_1-of-1 slds-medium-size_4-of-12">
+                    <lightning-combobox label="Filter by Project" value={selectedProjectId}  options={projectOptions} placeholder="All Projects" onchange={handleProjectChange}>
+                    </lightning-combobox>
+                </div>
+
+                <div class="slds-col slds-size_1-of-1 slds-large-size_4-of-12">
+                    <lightning-combobox label="Filter by Payment Schedule Master" value={selectedMasterId} options={masterOptions} placeholder="All Payment Schedule Masters" onchange={handleMasterChange}>
+                    </lightning-combobox>
+                </div>
+                    <lightning-button label="Generate and Send First Reminder Letters" variant="brand" disabled={isSendDisabled} onclick={handleSendTrancheLetters}>
+                    </lightning-button>
+               
+            </div>
+
+            <template if:true={hasSchedules}>
+                <div class="table-container">
+                    <table class="slds-table slds-table_cell-buffer slds-table_bordered slds-table_striped">
+                        <thead>
+                            <tr>
+                                <th scope="col"><lightning-input type="checkbox" variant="label-hidden" label="Select All Schedules"  checked={isAllSelected} onchange={handleSelectAll}>  </lightning-input>  </th>
+                                <th scope="col">S.No.</th>
+                                <th scope="col">Project Name</th>
+                                <th scope="col">Unit</th>
+                                <th scope="col">Customer Name</th>
+                                <th scope="col">Installment Name</th>
+                                <th scope="col">Current Amount</th>
+                                <th scope="col">Outstanding Amount</th>
+                                <th scope="col">Interest Accumulated</th>
+                                <th scope="col">
+                                    <div class="slds-grid slds-grid_vertical-align-center">
+                                        <lightning-input  type="checkbox" variant="label-hidden"  label="Select All Send Interest" checked={isAllInterestSelected} onchange={handleSelectAllInterest}> </lightning-input>
+                                        <span>Send Interest</span>
+                                    </div>
+                                </th>
+
+                                <th scope="col">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template for:each={tableRows} for:item="item">
+                                <tr key={item.Id}>
+                                    <td><lightning-input type="checkbox" variant="label-hidden" label="Select Schedule" checked={item.isSelected} data-id={item.Id}  onchange={handleRowSelection}> </lightning-input> </td>
+                                    <td>{item.serialNumber}</td>
+                                    <td> <lightning-formatted-url value={item.projectUrl} label={item.ProjectName}  target="_blank"> </lightning-formatted-url> </td>
+                                    <td> <lightning-formatted-url  value={item.unitUrl} label={item.UnitName}  target="_blank">  </lightning-formatted-url>  </td>
+                                    <td> <lightning-formatted-url  value={item.opportunityUrl} label={item.customerName}  target="_blank">   </lightning-formatted-url> </td>
+                                    <td> <lightning-formatted-url  value={item.paymentScheduleUrl} label={item.Name}   target="_blank">  </lightning-formatted-url>  </td>
+                                    <td> <lightning-formatted-number  value={item.CurrentAmount} maximum-fraction-digits="2"> </lightning-formatted-number> </td>
+                                    <td> <lightning-formatted-number value={item.OutstandingAmount}  maximum-fraction-digits="2">  </lightning-formatted-number></td>                      
+                                    <td> <lightning-formatted-number value={item.Interest}  maximum-fraction-digits="2"> </lightning-formatted-number> </td>
+                                    <td> <lightning-input  type="checkbox" variant="label-hidden"   checked={item.sendInterestForFirstReminder} data-id={item.Id} onchange={handleSendInterestChange}>  </lightning-input></td>
+                                    <td> <lightning-button label="Generate 1st Reminder"  variant="brand" data-opportunity-id={item.OpportunityId} data-schedule-id={item.Id}  disabled={item.disableGenerate} onclick={handleViewLetter}>  </lightning-button> </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="slds-m-top_medium">
+                    <c-custom-pagination-comp onpagechanged={handlePageChanged}> </c-custom-pagination-comp>
+                </div>
+            </template>
+            <template if:true={showEmptyMessage}>
+                <div class="empty-state slds-p-around_medium slds-text-align_center">
+                    <lightning-icon icon-name="utility:info" size="medium" alternative-text="Information"> </lightning-icon>
+                    <p>No eligible First Reminder Payment Schedules found.</p>
+                </div>
+            </template>
+        </div>
+    </lightning-card>
+</template>

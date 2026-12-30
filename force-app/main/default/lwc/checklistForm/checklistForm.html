@@ -1,0 +1,579 @@
+<template>
+    <div class={sheetContainerClass}>
+
+        <!-- An external inspection books its site visit first; the checklist waits behind this.
+             Built from its own markup rather than SLDS's modal classes: this component already
+             restyles .slds-modal__* for the confirmation popup, and those rules kept overriding
+             a dialog that only needs a header, a body and two buttons. -->
+        <template lwc:if={showSiteVisitPopup}>
+            <div class="sv-backdrop"></div>
+
+            <div class="sv-dialog" role="dialog" tabindex="-1" aria-modal="true"
+                 aria-labelledby="sv-title">
+
+                <div class="sv-head">
+                    <img src={logoUrl} alt="John Keells Properties" class="sv-logo" />
+                    <h2 id="sv-title">Book the site visit</h2>
+                </div>
+
+                <div class="sv-body">
+                    <template lwc:if={siteVisitOptional}>
+                        <p class="sv-note">
+                            This is a re-inspection after rectification. Book a new site visit if
+                            one is needed - the customer, the CS member and the inspection engineer
+                            are all told once you continue. Or skip it and go on with the checklist.
+                        </p>
+                    </template>
+                    <template lwc:else>
+                        <p class="sv-note">
+                            Choose when the external QC site visit will take place. The customer, the
+                            CS member and the inspection engineer are all told once you continue.
+                        </p>
+                    </template>
+
+                    <lightning-input
+                        type="datetime"
+                        label="Site visit date and time"
+                        required
+                        value={siteVisitDateTime}
+                        onchange={handleSiteVisitChange}>
+                    </lightning-input>
+
+                    <template lwc:if={siteVisitError}>
+                        <p class="sv-error">{siteVisitError}</p>
+                    </template>
+                </div>
+
+                <div class="sv-foot">
+                    <lightning-button
+                        label={siteVisitCancelLabel}
+                        variant="neutral"
+                        onclick={handleSiteVisitCancel}
+                        disabled={isSaving}>
+                    </lightning-button>
+                    <lightning-button
+                        label="Next"
+                        variant="brand"
+                        class="sv-next"
+                        onclick={handleSiteVisitContinue}
+                        disabled={isSaving}>
+                    </lightning-button>
+                </div>
+
+            </div>
+        </template>
+
+        <!-- Submitted with points still open. Its own `cf-` classes, like the site visit dialog:
+             Lightning's own .slds-modal__content rules beat this component's, which is why the
+             body of the old SLDS-based popup ran flush to both edges. -->
+        <template lwc:if={showConfirmationPopup}>
+            <div class="cf-backdrop"></div>
+
+            <div class="cf-dialog" role="dialog" tabindex="-1" aria-modal="true"
+                 aria-labelledby="cf-title">
+
+                <div class="cf-head">
+                    <img src={logoUrl} alt="John Keells Properties" class="cf-logo" />
+                    <h2 id="cf-title">Some checklist points are not ticked</h2>
+                    <lightning-button-icon
+                        icon-name="utility:close"
+                        variant="bare-inverse"
+                        alternative-text="Back to checklist"
+                        title="Back to checklist"
+                        class="cf-close"
+                        onclick={handleConfirmationCancel}
+                        disabled={isSaving}>
+                    </lightning-button-icon>
+                </div>
+
+                <div class="cf-body">
+                    <p class="cf-note">
+                        Review what is still outstanding. Sending this inspection for rectification
+                        records the points below and raises the rework.
+                    </p>
+
+                    <div class="cf-stats">
+                        <div class="cf-stat cf-stat_ok">
+                            <span class="cf-stat__value">{checkedPointerCount}<span class="cf-stat__of"> / {totalPointerCount}</span></span>
+                            <span class="cf-stat__label">Points ticked</span>
+                        </div>
+                        <div class="cf-stat cf-stat_open">
+                            <span class="cf-stat__value">{uncheckedPointerCount}</span>
+                            <span class="cf-stat__label">Points not ticked</span>
+                        </div>
+                    </div>
+
+                    <div class="cf-progress" aria-hidden="true">
+                        <span class="cf-progress__bar" style={tickedBarStyle}></span>
+                    </div>
+
+                    <div class="cf-lists">
+                        <section class="cf-col">
+                            <h3 class="cf-col__title cf-col__title_ok">Ticked ({checkedPointerCount})</h3>
+                            <template lwc:if={hasCheckedItems}>
+                                <ul class="cf-list">
+                                    <template for:each={checkedItems} for:item="item">
+                                        <li key={item.key} class="cf-item cf-item_ok">
+                                            <span class="cf-item__label">{item.label}</span>
+                                        </li>
+                                    </template>
+                                </ul>
+                            </template>
+                            <template lwc:else>
+                                <p class="cf-empty">Nothing ticked yet.</p>
+                            </template>
+                        </section>
+                        <section class="cf-col">
+                            <h3 class="cf-col__title cf-col__title_open">Not ticked ({uncheckedPointerCount})</h3>
+                            <template lwc:if={hasUncheckedItems}>
+                                <ul class="cf-list">
+                                    <template for:each={uncheckedItems} for:item="item">
+                                        <li key={item.key} class="cf-item cf-item_open">
+                                            <span class="cf-item__label">{item.label}</span>
+                                            <template lwc:if={item.remarks}>
+                                                <span class="cf-item__remarks">{item.remarks}</span>
+                                            </template>
+                                        </li>
+                                    </template>
+                                </ul>
+                            </template>
+                            <template lwc:else>
+                                <p class="cf-empty">Nothing left unticked.</p>
+                            </template>
+                        </section>
+                    </div>
+                </div>
+
+                <div class="cf-foot">
+                    <p class="cf-warning">{uncheckedSummary}</p>
+                    <div class="cf-actions">
+                        <lightning-button
+                            label="Back to checklist"
+                            variant="neutral"
+                            onclick={handleConfirmationCancel}
+                            disabled={isSaving}>
+                        </lightning-button>
+                        <lightning-button
+                            label="Send for Rectification"
+                            variant="brand"
+                            class="cf-send"
+                            onclick={handleUnderRectification}
+                            disabled={isSaving}>
+                        </lightning-button>
+                    </div>
+                </div>
+
+            </div>
+        </template>
+
+        <template lwc:if={isLoading}>
+            <lightning-spinner
+                alternative-text="Loading inspection"
+                size="medium">
+            </lightning-spinner>
+        </template>
+
+        <!-- Saving can take a moment on a long checklist, so the sheet is covered while it runs. -->
+        <template lwc:if={isSaving}>
+            <div class="saving-overlay">
+                <lightning-spinner
+                    alternative-text={savingMessage}
+                    size="medium">
+                </lightning-spinner>
+                <p class="saving-overlay__text">{savingMessage}</p>
+            </div>
+        </template>
+
+        <template lwc:if={errorMessage}>
+            <div class="error-message">
+                {errorMessage}
+            </div>
+        </template>
+
+        <!-- DLP POPUP -->
+        <template lwc:if={showDlpPopup}>
+
+            <div class="dlp-container">
+
+                <div class="dlp-header">
+                    <lightning-icon
+                        icon-name="utility:date_input"
+                        size="medium">
+                    </lightning-icon>
+
+                    <h2>DLP Window</h2>
+                </div>
+
+                <div class="dlp-instruction">
+                    All Internal QC checklist points have been completed.
+                    Please review the DLP Start Date and End Date for {dlpUnitName}.
+                    They are saved on the unit and copied to its bookings.
+                    You can edit the dates or continue.
+                </div>
+
+                <div class="dlp-details">
+
+                    <lightning-input
+                        type="date"
+                        label="DLP Start Date"
+                        value={dlpStartDate}
+                        disabled={isDlpReadOnly}
+                        onchange={handleDlpStartDateChange}>
+                    </lightning-input>
+
+                    <lightning-input
+                        type="date"
+                        label="DLP End Date"
+                        value={dlpEndDate}
+                        disabled={isDlpReadOnly}
+                        onchange={handleDlpEndDateChange}>
+                    </lightning-input>
+
+                    <div class="dlp-window-info">
+                        <span>Configured DLP Window: {dlpWindowDays} Days</span>
+                        <template lwc:if={hasSelectedDlpDays}>
+                            <span class={dlpSelectedClass}>
+                                Selected window: {selectedDlpDays} Days
+                            </span>
+                        </template>
+                    </div>
+
+                </div>
+
+                <div class="dlp-footer">
+
+                    <!-- <lightning-button
+                        label="Cancel"
+                        onclick={handleCancel}
+                        disabled={isSaving}>
+                    </lightning-button> -->
+
+                    <lightning-button
+                        label="Edit"
+                        variant="neutral"
+                        onclick={handleDlpEdit}
+                        disabled={dlpEditButtonDisabled}>
+                    </lightning-button>
+
+                    <lightning-button
+                        label="Continue"
+                        variant="brand"
+                        onclick={handleDlpContinue}
+                        disabled={isSaving}>
+                    </lightning-button>
+
+                </div>
+
+            </div>
+
+        </template>
+
+        <!-- CHECKLIST FORM -->
+        <template lwc:elseif={inspection}>
+
+            <div class="inspection-sheet">
+
+                <div class="project-heading">
+                    {inspection.projectName}
+                </div>
+
+                <div class="document-heading">
+                    {documentTitle}
+                </div>
+
+                <!-- Optional checklist evidence - a PDF or photos. record-id attaches the file to
+                     the QC Request itself, so it shows up under its Notes & Attachments. The same
+                     control serves both the Internal and the External inspection; each upload is
+                     stamped with the stage it was taken on. -->
+                <div class="checklist-upload">
+
+                    <div class="checklist-upload__main">
+                        <span class="checklist-upload__icon">
+                            <lightning-icon icon-name="utility:attach" size="small"></lightning-icon>
+                        </span>
+
+                        <span class="checklist-upload__text">
+                            <span class="checklist-upload__title">{checklistUploadLabel}</span>
+                            <span class="checklist-upload__hint">
+                                Optional &middot; PDF or photos (PNG, JPG, HEIC, WEBP)
+                                &middot; saved against this QC Request
+                            </span>
+                        </span>
+
+                        <span class="checklist-upload__action">
+                            <lightning-file-upload
+                                label=""
+                                name="checklistEvidence"
+                                multiple
+                                accept={acceptedChecklistFormats}
+                                record-id={recordId}
+                                onuploadfinished={handleChecklistUpload}>
+                            </lightning-file-upload>
+                        </span>
+                    </div>
+
+                    <template lwc:if={hasChecklistFiles}>
+                        <ul class="checklist-upload__files">
+                            <template for:each={checklistFileRows} for:item="file">
+                                <li key={file.contentDocumentId} class="checklist-upload__file">
+                                    <lightning-icon
+                                        icon-name="doctype:attachment"
+                                        size="xx-small">
+                                    </lightning-icon>
+                                    <span class="checklist-upload__name">{file.name}</span>
+                                    <span class="checklist-upload__meta">{file.uploadedBy}</span>
+                                    <template lwc:if={file.canRemove}>
+                                        <lightning-button-icon
+                                            class="checklist-upload__remove"
+                                            icon-name="utility:delete"
+                                            variant="bare"
+                                            alternative-text="Remove this file"
+                                            title="Remove this file"
+                                            data-id={file.contentDocumentId}
+                                            data-name={file.name}
+                                            disabled={file.isDeleting}
+                                            onclick={handleChecklistFileDelete}>
+                                        </lightning-button-icon>
+                                    </template>
+                                    <template lwc:else>
+                                        <lightning-icon
+                                            class="checklist-upload__remove"
+                                            icon-name="utility:lock"
+                                            size="xx-small"
+                                            alternative-text="Submitted with the checklist - cannot be removed"
+                                            title="Submitted with the checklist - cannot be removed">
+                                        </lightning-icon>
+                                    </template>
+                                </li>
+                            </template>
+                        </ul>
+                    </template>
+
+                    <template lwc:if={checklistUploadError}>
+                        <p class="checklist-upload__error">{checklistUploadError}</p>
+                    </template>
+
+                </div>
+
+                <table class="inventory-table">
+
+                    <colgroup>
+                        <col class="item-column" />
+                        <col class="check-column" />
+                        <col class="unit-column" />
+                        <col class="qty-column" />
+                        <col class="handed-column" />
+                        <col class="remarks-column" />
+                        <col class="qc-completed-column" />
+                    </colgroup>
+
+                    <tbody>
+
+                        <tr class="meta-row">
+                            <th>Apartment Type:</th>
+                            <td colspan="6">{inspection.unitType}</td>
+                        </tr>
+
+                        <tr class="meta-row">
+                            <th>Tower:</th>
+                            <td colspan="6">{inspection.tower}</td>
+                        </tr>
+
+                        <tr class="meta-row">
+                            <th>Level:</th>
+                            <td colspan="6">{inspection.level}</td>
+                        </tr>
+
+                        <tr class="meta-row">
+                            <th>Apartment:</th>
+                            <td colspan="6">{inspection.unitName}</td>
+                        </tr>
+
+                        <tr class="column-heading">
+                            <th>ITEM</th>
+                            <th>CHECK ITEMS</th>
+                            <th>Unit</th>
+                            <th>Qty</th>
+                            <th>Handed<br />over Qty</th>
+                            <th>Remarks</th>
+                            <!-- <th>Internal QC<br />Completed</th> -->
+                            <th>{qcCompletedColumnLabel}<span style="color : red;">*</span></th>
+                        </tr>
+
+                        <template for:each={displayRows} for:item="row">
+
+                            <tr key={row.key} class={row.rowClass}>
+
+                                <template lwc:if={row.sectionStart}>
+                                    <td
+                                        class="section-side"
+                                        rowspan={row.sectionRowSpan}>
+                                        <div class="vertical-text">
+                                            {row.sectionLabel}
+                                        </div>
+                                    </td>
+                                </template>
+
+                                <template lwc:if={row.showEmptySection}>
+                                    <td class="section-side"></td>
+                                </template>
+
+                                <template lwc:if={row.isCategory}>
+
+                                    <td class="category-cell">
+                                        {row.label}
+                                    </td>
+
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+
+                                </template>
+
+                                <template lwc:elseif={row.isItem}>
+
+                                    <td class="item-heading-cell">
+                                        {row.label}
+                                    </td>
+
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+
+                                </template>
+
+                                <template lwc:else>
+
+                                    <td
+                                        class="question-cell"
+                                        style={row.questionStyle}>
+
+                                        <span class="item-number">
+                                            {row.rowNumber}
+                                        </span>
+
+                                        {row.question}
+
+                                    </td>
+
+                                    <td class="center-cell">
+                                        {row.unit}
+                                    </td>
+
+                                    <td class="center-cell">
+                                        {row.quantity}
+                                    </td>
+
+                                    <td class="input-cell">
+
+                                        <lightning-input
+                                            type="number"
+                                            variant="label-hidden"
+                                            label="Handed over quantity"
+                                            value={row.handedOverQuantity}
+                                            data-id={row.questionnaireId}
+                                            onchange={handleQuantityChange}>
+                                        </lightning-input>
+
+                                    </td>
+
+                                    <td class="input-cell">
+
+                                        <lightning-textarea
+                                            rows="1"
+                                            variant="label-hidden"
+                                            label="Remarks"
+                                            value={row.remarks}
+                                            data-id={row.questionnaireId}
+                                            onchange={handleRemarksChange}>
+                                        </lightning-textarea>
+
+                                    </td>
+
+                                    <td class="center-cell">
+
+                                        <!-- <lightning-input
+                                            type="checkbox"
+                                            variant="label-hidden"
+                                            label="Internal QC Completed"
+                                            checked={row.internalQcCompleted}
+                                            data-id={row.questionnaireId}
+                                            disabled={row.readOnly}
+                                            onchange={handleInternalQCChange}>
+                                        </lightning-input> -->
+                                        <template lwc:if={isExternalQC}>
+                                        <lightning-input
+                                            type="checkbox"
+                                            variant="label-hidden"
+                                            label="External QC Completed"
+                                            checked={row.completed}
+                                            data-id={row.questionnaireId}
+                                            onchange={handleInternalQCChange}>
+                                        </lightning-input>
+                                    </template>
+
+                                    <template lwc:else>
+                                        <lightning-input
+                                            type="checkbox"
+                                            variant="label-hidden"
+                                            label="Internal QC Completed"
+                                            checked={row.internalQcCompleted}
+                                            data-id={row.questionnaireId}
+                                            onchange={handleInternalQCChange}>
+                                        </lightning-input>
+                                    </template>
+
+                                    </td>
+
+                                </template>
+
+                            </tr>
+
+                        </template>
+
+                        <template lwc:if={hasNoRows}>
+                            <tr>
+                                <td colspan="7" class="empty-message">
+                                    No active checklist items found for
+                                    this project and unit type.
+                                </td>
+                            </tr>
+                        </template>
+
+                    </tbody>
+
+                </table>
+
+                <div class="footer-actions">
+
+                    <lightning-button
+                        label="Cancel"
+                        onclick={handleCancel}>
+                    </lightning-button>
+
+                     <lightning-button
+                        label={saveInspectionButtonLabel}
+                        onclick={handleSaveInspection}
+                        disabled={isSaving}
+                        class="slds-m-left_small">
+                    </lightning-button>
+
+                    <lightning-button
+                        label={submitButtonLabel}
+                         variant="brand"
+                        onclick={handleSubmit}
+                        disabled={isSaving}>
+                    </lightning-button>
+
+                </div>
+
+            </div>
+
+        </template>
+
+    </div>
+</template>

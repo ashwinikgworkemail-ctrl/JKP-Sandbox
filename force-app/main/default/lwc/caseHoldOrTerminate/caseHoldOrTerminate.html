@@ -1,0 +1,37 @@
+<template>
+    <lightning-quick-action-panel header="Notice of Termination Review (After 30 Days)">
+        <div class="slds-p-around_medium">
+            <template if:true={isLoading}>
+                <lightning-spinner alternative-text="Processing..." size="medium"></lightning-spinner>
+            </template>
+
+            <p class="slds-m-bottom_small">The 30-day statutory notice period has elapsed without settlement. Choose your action:</p>
+
+            <lightning-radio-group 
+                name="actionRadio" 
+                label="Select Action" 
+                options={actionOptions} 
+                value={selectedAction} 
+                onchange={handleActionChange} 
+                required>
+            </lightning-radio-group>
+
+            <template if:true={isHoldSelected}>
+                <div class="slds-m-top_small">
+                    <lightning-textarea 
+                        label="Reason for Hold (30 Days Extension)" 
+                        placeholder="e.g. Customer promised settlement by end of month..." 
+                        value={holdReason} 
+                        onchange={handleReasonChange} 
+                        required>
+                    </lightning-textarea>
+                </div>
+            </template>
+        </div>
+
+        <div slot="footer">
+            <lightning-button variant="neutral" label="Cancel" onclick={handleCancel} class="slds-m-right_x-small"></lightning-button>
+            <lightning-button variant="brand" label="Confirm & Execute" onclick={handleExecute} disabled={isLoading}></lightning-button>
+        </div>
+    </lightning-quick-action-panel>
+</template>

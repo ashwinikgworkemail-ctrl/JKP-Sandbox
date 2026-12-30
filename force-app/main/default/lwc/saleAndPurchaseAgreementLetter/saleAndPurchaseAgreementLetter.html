@@ -1,0 +1,43 @@
+<template>
+    <c-jkp-action-shell heading="Sale and Purchase Agreement" subtitle="Select the lawyer, generate and send the SPA (SW 22)">
+    <!-- Step 1: lawyer picker (hidden, not removed, once generation starts) -->
+    <div class={pickerClass}>
+        <c-search-lawyer-detail
+            card-title="Select Lawyer"
+            preview-button-label="Generate Document"
+            onlawyerselect={handleLawyerSelect}
+            onlawyerclear={handleLawyerClear}
+            onpreviewdocument={handleGenerate}>
+        </c-search-lawyer-detail>
+    </div>
+
+    <!-- Step 2: PDF preview -->
+    <template if:true={showPreviewStep}>
+        <div class="preview-wrapper">
+            <template if:true={isLoading}>
+                <div class="loading-container">
+                    <lightning-spinner alternative-text="Generating document" size="medium"></lightning-spinner>
+                    <p class="loading-text">{loadingMessage}</p>
+                </div>
+            </template>
+
+            <template if:true={pdfUrl}>
+                <iframe class="pdf-frame" src={pdfUrl} title="Document PDF Preview"></iframe>
+            </template>
+
+            <template if:true={errorMessage}>
+                <div class="slds-text-color_error slds-p-around_medium">{errorMessage}</div>
+            </template>
+        </div>
+
+    </template>
+    <template lwc:if={showPreviewStep}>
+        <div slot="footer">
+            <lightning-button label="Back" variant="neutral" icon-name="utility:back" onclick={handleBack} class="slds-m-right_x-small"></lightning-button>
+            <lightning-button label="Close" variant="neutral" onclick={handleCancel} class="slds-m-right_x-small"></lightning-button>
+            <lightning-button label="Send to Customer" variant="brand" icon-name="utility:email"
+                onclick={handleSendToCustomer} disabled={isSendDisabled} class="btn-confirm"></lightning-button>
+        </div>
+    </template>
+    </c-jkp-action-shell>
+</template>

@@ -1,0 +1,40 @@
+<template>
+    <div class={pickerClass}>
+        <c-search-lawyer-detail
+            card-title="Select Lawyer"
+            preview-button-label="Generate Document"
+            onlawyerselect={handleLawyerSelect}
+            onlawyerclear={handleLawyerClear}
+            onpreviewdocument={handleGenerate}>
+        </c-search-lawyer-detail>
+    </div>
+
+    <template if:true={showPreviewStep}>
+        <div class="preview-wrapper">
+            <template if:true={isLoading}>
+                <div class="loading-container">
+                    <lightning-spinner alternative-text="Generating document" size="medium"></lightning-spinner>
+                    <p class="loading-text">{loadingMessage}</p>
+                </div>
+            </template>
+            <template if:true={pdfUrl}>
+                <iframe class="pdf-frame" src={pdfUrl} title="Document PDF Preview"></iframe>
+            </template>
+            <template if:true={errorMessage}>
+                <div class="slds-text-color_error slds-p-around_medium">{errorMessage}</div>
+            </template>
+        </div>
+
+        <div class="footer">
+            <div class="footer-left">
+                <lightning-button label="Back" variant="neutral" icon-name="utility:back"
+                    onclick={handleBack}></lightning-button>
+            </div>
+            <div class="footer-right">
+                <lightning-button label="Close" variant="neutral" onclick={handleCancel}></lightning-button>
+                <lightning-button label="Send to Customer" variant="brand"
+                    onclick={handleSendToCustomer} disabled={isSendDisabled}></lightning-button>
+            </div>
+        </div>
+    </template>
+</template>

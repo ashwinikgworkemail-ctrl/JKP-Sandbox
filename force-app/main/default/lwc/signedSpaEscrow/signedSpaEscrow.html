@@ -1,0 +1,62 @@
+<template>
+    <c-jkp-action-shell heading="SPA Signing and Upload" subtitle="Record the signed dates (SW 28)" busy={busy}>
+        <div class="form-section">
+            <div class="section-title-row">
+                <div class="section-heading"><span class="step-badge">1</span><span>SPA</span></div>
+            </div>
+            <div class="field-grid">
+                <lightning-input type="date" label="SPA Signed Date" value={spaSignedDate} onchange={handleSpaDateChange} required>
+                </lightning-input>
+            </div>
+            <div class="upload-box">
+                <div class="upload-header">
+                    <lightning-icon icon-name="utility:upload" size="x-small"></lightning-icon>
+                    <span>Signed SPA Document</span>
+                </div>
+                <template lwc:if={spaFileName}>
+                    <div class="file-selected">
+                        <lightning-icon icon-name="doctype:pdf" size="small"></lightning-icon>
+                        <span>{spaFileName}</span>
+                        <lightning-button-icon icon-name="utility:close" alternative-text="Remove" title="Remove" onclick={removeSpaFile}></lightning-button-icon>
+                    </div>
+                </template>
+                <lightning-button label="Upload SPA" icon-name="utility:upload" onclick={handleSpaUpload}></lightning-button>
+                <input type="file" class="spa-file-input" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" onchange={handleSpaFileSelected}/>
+            </div>
+        </div>
+
+        <template lwc:if={withEscrow}>
+            <div class="form-section">
+                <div class="section-title-row">
+                    <div class="section-heading"><span class="step-badge">2</span><span>Escrow</span></div>
+                    <span class="section-hint">This booking has an escrow account</span>
+                </div>
+                <div class="field-grid">
+                    <lightning-input type="date" label="Escrow Signed Date" value={escrowSignedDate} onchange={handleEscrowDateChange} required>
+                    </lightning-input>
+                </div>
+                <div class="upload-box">
+                    <div class="upload-header">
+                        <lightning-icon icon-name="utility:upload" size="x-small"></lightning-icon>
+                        <span>Signed Escrow Document</span>
+                    </div>
+                    <template lwc:if={escrowFileName}>
+                        <div class="file-selected">
+                            <lightning-icon icon-name="doctype:pdf" size="small"></lightning-icon>
+                            <span>{escrowFileName}</span>
+                            <lightning-button-icon icon-name="utility:close" alternative-text="Remove" title="Remove" onclick={removeEscrowFile}></lightning-button-icon>
+                        </div>
+                    </template>
+                    <lightning-button label="Upload Escrow" icon-name="utility:upload" onclick={handleEscrowUpload}></lightning-button>
+                    <input type="file" class="escrow-file-input" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" onchange={handleEscrowFileSelected}/>
+                </div>
+            </div>
+        </template>
+
+        <div slot="footer">
+            <lightning-button label="Cancel" onclick={handleCancel} class="slds-m-right_x-small"></lightning-button>
+            <lightning-button variant="brand" label="Complete" icon-name="utility:check" onclick={handleComplete}
+                disabled={completeDisabled} class="btn-confirm"></lightning-button>
+        </div>
+    </c-jkp-action-shell>
+</template>

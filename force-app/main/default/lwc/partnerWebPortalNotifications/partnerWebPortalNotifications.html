@@ -1,0 +1,38 @@
+<template>
+    <template lwc:if={showSection}>
+        <section class={sectionClass} aria-label={labels.title}>
+            <template lwc:if={error}>
+                <div class="banner banner_error" role="alert">
+                    <lightning-icon icon-name="utility:error" size="x-small" class="banner-icon"></lightning-icon>
+                    <span class="banner-text">{error}</span>
+                    <button class="banner-close" type="button" aria-label="Close" onclick={handleCloseError}>✕</button>
+                </div>
+            </template>
+
+            <template lwc:if={loading}>
+                <div class="loading" role="status"><span class="spinner" aria-hidden="true"></span>Loading notifications…</div>
+            </template>
+            <template lwc:elseif={hasNotices}>
+                <ul class="items">
+                    <template for:each={items} for:item="item">
+                        <li key={item.id} class={item.itemClass}>
+                            <button class="item-button" type="button" data-id={item.id} onclick={handleOpen}>
+                                <span class="item-dot" aria-hidden="true"></span>
+                                <span class="item-text">
+                                    <span class="item-title">{item.title}</span>
+                                    <span class="item-body">{item.body}</span>
+                                    <span class="item-foot">
+                                        <span class="item-when">{item.dateText}</span>
+                                        <template lwc:if={item.pageLabel}>
+                                            <span class="item-page">{item.pageLabel}</span>
+                                        </template>
+                                    </span>
+                                </span>
+                            </button>
+                        </li>
+                    </template>
+                </ul>
+            </template>
+        </section>
+    </template>
+</template>

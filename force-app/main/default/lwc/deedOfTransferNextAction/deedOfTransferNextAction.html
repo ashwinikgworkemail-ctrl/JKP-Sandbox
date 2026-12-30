@@ -1,0 +1,278 @@
+<template>
+    <div class="visit-modal">
+        <!-- ================= HEADER ================= -->
+        <div class="modal-header">
+            <div class="logo-container">
+                <img src={logoWhite} alt="John Keells Logo" class="logo" />
+            </div>
+            <div class="header-title">{pageTitle}</div>
+        </div>
+
+        <!-- ================= BODY ================= -->
+        <div class="modal-body">
+            <template lwc:if={isLoading}>
+                <lightning-spinner alternative-text="Loading..." size="medium"></lightning-spinner>
+            </template>
+
+            <div class="form-container">
+
+                <!-- Which unit this is about, so nobody has to go back to the record to check -->
+                <template lwc:if={view}>
+                    <div class="context">
+                        <div class="context-item">
+                            <span class="context-label">Ticket</span>
+                            <span class="context-value">{view.caseNumber}</span>
+                        </div>
+                        <div class="context-item">
+                            <span class="context-label">Customer</span>
+                            <span class="context-value">{customerLabel}</span>
+                        </div>
+                        <div class="context-item">
+                            <span class="context-label">Unit</span>
+                            <span class="context-value">{unitLabel}</span>
+                        </div>
+                        <div class="context-item">
+                            <span class="context-label">Project</span>
+                            <span class="context-value">{projectLabel}</span>
+                        </div>
+                    </div>
+                    <template lwc:if={ownerLine}>
+                        <p class="hint">{ownerLine}</p>
+                    </template>
+                    <template lwc:if={notMine}>
+                        <div class="notice slds-m-bottom_small">This task is assigned to {view.openTaskOwner}.
+                            Only they can complete it, unless it is reassigned to you first.</div>
+                    </template>
+                </template>
+
+                <!-- ============================================================= NOTHING OPEN -->
+                <template lwc:if={nothingToDo}>
+                    <div class="notice">{nothingToDoMessage}</div>
+                </template>
+
+                <template lwc:if={foldersMissing}>
+                    <div class="notice slds-m-bottom_small">The ticket's document folders are still being created
+                        in SharePoint. Close this screen and open it again in a minute.</div>
+                </template>
+
+                <!-- ============================================================= 1. DOCUMENTS (CS) -->
+                <template lwc:if={isDocumentsStep}>
+                    <h2 class="section-title">1. The request and the draft</h2>
+                    <c-case-clm-document class="clm-doc" record-id={caseId} config-key="Deed_Of_Transfer"
+                        needs-lawyer mode="file" folder-name="DOT Draft" heading="Generate the DOT draft"
+                        hint="Generate the Deed of Transfer from the template and save it as the draft - or upload the lawyer's own draft below instead."
+                        onfiled={handleClmFiled}></c-case-clm-document>
+                    <p class="hint">Upload clear scanned copies - an image or a PDF. Judge the legibility yourself:
+                        if a scan is not clear enough, ask the customer or their lawyer for a fresh copy and keep
+                        this task open until you have it.</p>
+                    <div class="folders">
+                        <template for:each={documentFolders} for:item="f">
+                            <div key={f.documentId} class={f.rowClass}>
+                                <span class="folder-state" aria-hidden="true">
+                                    <lightning-icon icon-name={f.icon} size="x-small" variant={f.iconVariant}></lightning-icon>
+                                </span>
+                                <span class="folder-name">{f.name}
+                                    <span class="folder-latest">{f.latest}</span>
+                                </span>
+                                <span class="tag tag_required">Required</span>
+                                <template lwc:if={f.hasFile}>
+                                    <lightning-button-icon class="folder-open" icon-name="utility:preview"
+                                        alternative-text="Open the latest file" title="Open the latest file"
+                                        data-folder={f.name} onclick={handleOpenLatest}></lightning-button-icon>
+                                </template>
+                                <span class="folder-upload">
+                                    <lightning-input type="file" variant="label-hidden" label={f.name} accept={accepted}
+                                        data-doc-id={f.documentId} onchange={handleUpload}></lightning-input>
+                                </span>
+                            </div>
+                        </template>
+                    </div>
+                    <div class="notice slds-m-top_small">Completing this task sends the draft to Legal to confirm or
+                        amend. The version on file now is the version Legal reviews.</div>
+                </template>
+
+                <!-- ============================================================= 2. LEGAL -->
+                <template lwc:if={isLegalStep}>
+                    <h2 class="section-title">1. The draft under review <span class="sub-title">{roundLabel}</span></h2>
+                    <div class="folders">
+                        <div class="folder folder_in">
+                            <span class="folder-state" aria-hidden="true">
+                                <lightning-icon icon-name="utility:file" size="x-small"></lightning-icon>
+                            </span>
+                            <span class="folder-name">{draftLabel}</span>
+                            <template lwc:if={hasDraft}>
+                                <lightning-button label="Open the draft" icon-name="utility:preview"
+                                    onclick={openDraft}></lightning-button>
+                            </template>
+                        </div>
+                    </div>
+                    <p class="hint slds-m-top_x-small">This exact file is what the customer receives if you confirm it.
+                        A file uploaded later cannot take its place.</p>
+
+                    <template lwc:if={hasEarlierRounds}>
+                        <h2 class="section-title">Earlier rounds</h2>
+                        <table class="rounds">
+                            <thead>
+                                <tr><th>Round</th><th>Outcome</th><th>Comment</th><th>Closed</th></tr>
+                            </thead>
+                            <tbody>
+                                <template for:each={rounds} for:item="r">
+                                    <tr key={r.key}>
+                                        <td>{r.round}</td>
+                                        <td>{r.outcome}</td>
+                                        <td class="comment">{r.commentText}</td>
+                                        <td>{r.closedText}</td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </template>
+
+                    <h2 class="section-title">2. Your decision</h2>
+                    <div class="route">
+                        <button class={confirmClass} onclick={handleConfirmRoute} type="button">
+                            <span class="route-title">Confirm &amp; send</span>
+                            <span class="route-text">"Closed &amp; send": the deed is emailed to the customer and
+                                Finance is asked to confirm the payment position.</span>
+                        </button>
+                        <button class={amendClass} onclick={handleAmendRoute} type="button">
+                            <span class="route-title">Return for amendment</span>
+                            <span class="route-text">The draft goes back to Customer Service with your comment.
+                                They revise it and send it back to you.</span>
+                        </button>
+                    </div>
+                    <lightning-textarea label={commentLabel} value={comment} required={commentRequired}
+                        onchange={handleComment}></lightning-textarea>
+                </template>
+
+                <!-- ============================================================= 2a. REVISE (CS) -->
+                <template lwc:if={isReviseStep}>
+                    <div class="notice notice_bad slds-m-bottom_small">
+                        <span class="returned-title">Returned by Legal for amendment</span>
+                        <span class="returned-body">{view.returnedComment}</span>
+                    </div>
+                    <h2 class="section-title">1. The revised draft</h2>
+                    <c-case-clm-document class="clm-doc" record-id={caseId} config-key="Deed_Of_Transfer"
+                        needs-lawyer mode="file" folder-name="DOT Draft" heading="Generate the revised DOT draft"
+                        hint="Correct what Legal asked for on the ticket or the booking, then generate and save the new draft - or upload a revised draft below."
+                        onfiled={handleClmFiled}></c-case-clm-document>
+                    <p class="hint">Make the changes Legal asked for and upload the new version - an image or a PDF.
+                        The returned draft stays on file; the newest upload is what goes back to Legal.</p>
+                    <div class="folders">
+                        <template for:each={draftFolders} for:item="f">
+                            <div key={f.documentId} class={f.rowClass}>
+                                <span class="folder-state" aria-hidden="true">
+                                    <lightning-icon icon-name={f.icon} size="x-small" variant={f.iconVariant}></lightning-icon>
+                                </span>
+                                <span class="folder-name">{f.name}
+                                    <span class="folder-latest">{f.latest}</span>
+                                </span>
+                                <span class="tag tag_required">New version required</span>
+                                <span class="folder-upload">
+                                    <lightning-input type="file" variant="label-hidden" label={f.name} accept={accepted}
+                                        data-doc-id={f.documentId} onchange={handleUpload}></lightning-input>
+                                </span>
+                            </div>
+                        </template>
+                    </div>
+                    <div class="slds-m-top_small">
+                        <lightning-textarea label="Note for Legal (optional)" value={note}
+                            onchange={handleNote}></lightning-textarea>
+                    </div>
+                </template>
+
+                <!-- ============================================================= 3. PAYMENT (Finance) -->
+                <template lwc:if={isPaymentStep}>
+                    <h2 class="section-title">1. The booking's payment position</h2>
+                    <div class="figures">
+                        <div class="figure">
+                            <span class="read-label">Sale value (incl. tax)</span>
+                            <span class="figure-value">{saleValueLabel}</span>
+                        </div>
+                        <div class="figure">
+                            <span class="read-label">Received</span>
+                            <span class="figure-value">{amountPaidLabel}</span>
+                        </div>
+                        <div class="figure">
+                            <span class="read-label">Due on the schedule</span>
+                            <span class="figure-value">{amountDueLabel}</span>
+                        </div>
+                    </div>
+                    <p class="hint">These come from the booking's payment schedule. Check the balance in SAP before
+                        you confirm.</p>
+                    <div class={sendNoticeClass}>The confirmed deed: {sendLine}</div>
+
+                    <h2 class="section-title slds-m-top_medium">2. Your confirmation</h2>
+                    <lightning-input type="checkbox" label="I confirm nothing is outstanding on this unit"
+                        checked={nothingOutstanding} onchange={handleOutstanding}></lightning-input>
+                    <div class="slds-m-top_small">
+                        <lightning-textarea label="Remarks (optional)" value={note} onchange={handleNote}></lightning-textarea>
+                    </div>
+                    <div class="notice slds-m-top_small">If a balance IS outstanding, do not complete this task. Tell
+                        Customer Service and leave it open - the transfer waits here until the balance is cleared.
+                        There is no override.</div>
+                </template>
+
+                <!-- ============================================================= 4. SIGNING (CS) -->
+                <template lwc:if={isSigningStep}>
+                    <template lwc:if={sendNotDone}>
+                        <div class="notice notice_bad slds-m-bottom_small">The confirmed deed: {sendLine}</div>
+                    </template>
+                    <h2 class="section-title">1. The signing</h2>
+                    <div class="slds-grid slds-gutters slds-wrap slds-m-bottom_small">
+                        <div class="slds-col slds-size_1-of-3">
+                            <lightning-input type="date" label="Signing Date" value={signingDate} max={today}
+                                onchange={handleSigningDate} required></lightning-input>
+                        </div>
+                        <div class="slds-col slds-size_1-of-3">
+                            <lightning-input label="Deed of Transfer No." value={deedNumber}
+                                onchange={handleDeedNumber}></lightning-input>
+                        </div>
+                        <div class="slds-col slds-size_1-of-3">
+                            <lightning-combobox label="Attested By (Lawyer)" value={attestedById}
+                                options={lawyerOptions} onchange={handleAttestedBy}></lightning-combobox>
+                        </div>
+                    </div>
+
+                    <h2 class="section-title">2. The executed deed</h2>
+                    <div class="folders">
+                        <template for:each={executedFolders} for:item="f">
+                            <div key={f.documentId} class={f.rowClass}>
+                                <span class="folder-state" aria-hidden="true">
+                                    <lightning-icon icon-name={f.icon} size="x-small" variant={f.iconVariant}></lightning-icon>
+                                </span>
+                                <span class="folder-name">{f.name}
+                                    <span class="folder-latest">{f.latest}</span>
+                                </span>
+                                <span class="tag tag_required">Required</span>
+                                <span class="folder-upload">
+                                    <lightning-input type="file" variant="label-hidden" label={f.name} accept={accepted}
+                                        data-doc-id={f.documentId} onchange={handleUpload}></lightning-input>
+                                </span>
+                            </div>
+                        </template>
+                    </div>
+                    <div class="notice slds-m-top_small">Completing this task records the deed's date (and number and
+                        lawyer, if given) on the unit and closes the ticket. A closed ticket cannot be changed.</div>
+                </template>
+
+                <template lwc:if={uploading}>
+                    <div class="uploading">Uploading {uploadingName}... {uploadPercent}%</div>
+                </template>
+            </div>
+        </div>
+
+        <!-- ================= FOOTER ================= -->
+        <div class="modal-footer">
+            <div class="footer-copyright">&#128274; John Keells Properties&trade; &bull; All Rights Reserved</div>
+            <div class="footer-actions">
+                <button class="footer-btn cancel-btn" onclick={handleCancel}>Cancel</button>
+                <template lwc:if={hasStep}>
+                    <button class="footer-btn primary-btn" onclick={handleComplete} disabled={isCompleteDisabled}>
+                        {completeLabel}
+                    </button>
+                </template>
+            </div>
+        </div>
+    </div>
+</template>

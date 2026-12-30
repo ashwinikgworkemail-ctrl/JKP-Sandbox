@@ -1,0 +1,242 @@
+/* Shared look of the JKP action screens (Lead and Sales flow Next Action screens, quick actions),
+   taken from the Lead Qualification desk. Same pattern as c/commissionStyles: a component uses it with
+   @import 'c/jkpActionStyles'; at the top of its own stylesheet, and keeps only its own layout there.
+   c/jkpActionShell draws the branded header, gold bar and footer; these are the building blocks of the body. */
+:host {
+    display: block;
+    --brand-navy: #1A2149;
+    --brand-blue: #264470;
+    --brand-blue-hover: #1e365b;
+    --brand-gold: #D4AF37;
+    --brand-gold-light: #F5E5A4;
+    --brand-champagne: #C5A880;
+    --success-emerald: #059669;
+    --success-bg: #ecfdf5;
+    --danger-ruby: #dc2626;
+    --danger-bg: #fef2f2;
+    --warning-ink: #92400e;
+    --warning-bg: #fffbeb;
+    --warning-line: #fde68a;
+    --info-ink: #1e3a8a;
+    --info-bg: #eff6ff;
+    --info-line: #bfdbfe;
+    --text-primary: #1e293b;
+    --text-secondary: #64748b;
+    --border-color: #e2e8f0;
+    --surface-soft: #f8fafc;
+}
+
+/* ─── Sections ────────────────────────────────────────────────── */
+.form-section {
+    margin-bottom: 16px;
+    border: none;
+    padding: 0;
+}
+.section-title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+}
+.section-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin: 0;
+}
+.step-badge {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--brand-blue);
+    color: #ffffff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.section-hint {
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+}
+.slds-required {
+    color: var(--danger-ruby);
+    margin-left: 2px;
+}
+
+/* ─── Context strip (the record the screen acts on) ───────────── */
+.context-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-bottom: 16px;
+}
+.context-title {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+.context-subtext {
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+}
+.context-tag {
+    font-size: 0.75rem;
+    color: var(--brand-blue);
+    background: #ffffff;
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    padding: 3px 10px;
+    white-space: nowrap;
+}
+
+/* ─── Messages ────────────────────────────────────────────────── */
+.warning-banner,
+.info-banner,
+.error-banner,
+.success-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-bottom: 16px;
+    font-size: 0.84rem;
+    line-height: 1.35;
+}
+.warning-banner {
+    background: var(--warning-bg);
+    border: 1px solid var(--warning-line);
+    color: var(--warning-ink);
+    --sds-c-icon-color-foreground-default: #d97706;
+}
+.info-banner {
+    background: var(--info-bg);
+    border: 1px solid var(--info-line);
+    color: var(--info-ink);
+    --sds-c-icon-color-foreground-default: var(--brand-blue);
+}
+.error-banner {
+    background: var(--danger-bg);
+    border: 1px solid #fecaca;
+    color: #991b1b;
+    --sds-c-icon-color-foreground-default: var(--danger-ruby);
+}
+.success-banner {
+    background: var(--success-bg);
+    border: 1px solid #a7f3d0;
+    color: #065f46;
+    --sds-c-icon-color-foreground-default: var(--success-emerald);
+}
+.banner-list {
+    margin: 4px 0 0 18px;
+    list-style: disc;
+}
+.error-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--danger-ruby);
+    font-size: 0.78rem;
+    font-weight: 600;
+    margin-top: 6px;
+    --sds-c-icon-color-foreground-default: var(--danger-ruby);
+}
+
+/* ─── Read-only details (label : value) ───────────────────────── */
+.detail-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 20px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 12px 14px;
+}
+.detail-row {
+    display: flex;
+    gap: 6px;
+    font-size: 0.82rem;
+}
+.detail-label {
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+.detail-value {
+    color: var(--text-primary);
+    font-weight: 600;
+}
+
+/* ─── Form grid and text ──────────────────────────────────────── */
+.field-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 16px;
+}
+.field-full {
+    grid-column: 1 / -1;
+}
+.description-box {
+    background: var(--surface-soft);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 0.82rem;
+    color: var(--text-primary);
+    white-space: pre-line;
+    margin-bottom: 16px;
+}
+
+/* ─── Tables ──────────────────────────────────────────────────── */
+.table-wrapper {
+    overflow-x: auto;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+}
+.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+}
+.data-table th {
+    background: var(--brand-navy);
+    color: #ffffff;
+    font-weight: 600;
+    text-align: left;
+    padding: 8px 10px;
+    white-space: nowrap;
+}
+.data-table td {
+    padding: 7px 10px;
+    border-top: 1px solid var(--border-color);
+    color: var(--text-primary);
+}
+.data-table tr:nth-child(even) td {
+    background: var(--surface-soft);
+}
+.data-table .num {
+    text-align: right;
+    white-space: nowrap;
+}
+.data-table tfoot td {
+    font-weight: 700;
+    background: #eef2f7;
+}
+
+/* ─── Buttons ─────────────────────────────────────────────────── */
+.btn-confirm {
+    --sds-c-button-brand-color-background: var(--brand-blue);
+    --sds-c-button-brand-color-background-hover: var(--brand-blue-hover);
+    --sds-c-button-brand-color-border: var(--brand-blue);
+    --sds-c-button-brand-color-border-hover: var(--brand-blue-hover);
+}

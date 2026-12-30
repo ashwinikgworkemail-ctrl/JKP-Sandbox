@@ -1,0 +1,92 @@
+<template>
+    <div class="bulk">
+        <h2 class="bulk-title">{text.title}</h2>
+        <p class="bulk-intro">{text.intro}</p>
+
+        <div class="steps">
+            <div class="step">
+                <p class="step-label">{text.step1}</p>
+                <button type="button" class="btn brand" disabled={busy} onclick={handleDownload}>
+                    {text.download}
+                </button>
+            </div>
+            <div class="step">
+                <p class="step-label">{text.step2}</p>
+                <input type="file" accept=".csv,text/csv" onchange={handleFile} disabled={busy} />
+                <p class="step-hint">{text.howToFill}</p>
+            </div>
+        </div>
+
+        <template lwc:if={busy}>
+            <p class="working" aria-live="polite">{busyText}</p>
+        </template>
+        <template lwc:if={error}>
+            <p class="bad-line" role="alert">{error}</p>
+        </template>
+        <template lwc:if={notice}>
+            <p class="notice">{notice}</p>
+        </template>
+
+        <template lwc:if={hasRows}>
+            <p class="step-label">{text.step3}</p>
+            <div class="summary">
+                <span class="ready">{readyLine}</span>
+                <template lwc:if={hasProblems}>
+                    <span class="bad">{problemLine}</span>
+                    <label class="filter">
+                        <input type="checkbox" checked={onlyProblems} onchange={handleToggleProblems} />
+                        {text.onlyProblems}
+                    </label>
+                </template>
+            </div>
+
+            <div class="btable-wrap">
+                <table class="btable">
+                    <thead>
+                        <tr>
+                            <th>{text.colRef}</th>
+                            <th>{text.colSale}</th>
+                            <th>{text.colWho}</th>
+                            <th class="num">{text.colAmount}</th>
+                            <th>{text.colNow}</th>
+                            <th>{text.colNew}</th>
+                            <th>{text.colPayRef}</th>
+                            <th>{text.colDate}</th>
+                            <th>{text.colProblem}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template for:each={pageRows} for:item="row">
+                            <tr key={row.reference} class={row.rowClass}>
+                                <td>{row.reference}</td>
+                                <td>{row.sale}</td>
+                                <td>{row.payee}</td>
+                                <td class="num">{row.amount}</td>
+                                <td>{row.currentStatus}</td>
+                                <td>{row.becomes}</td>
+                                <td>{row.paymentReference}</td>
+                                <td>{row.paymentDate}</td>
+                                <td class="why">{row.problem}</td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="pager">
+                <button type="button" class="btn" disabled={onFirst} onclick={handlePrev}>{text.prev}</button>
+                <span class="page-label">{pageLabel}</span>
+                <button type="button" class="btn" disabled={onLast} onclick={handleNext}>{text.next}</button>
+                <span class="spacer"></span>
+                <template lwc:if={saved}>
+                    <span class="ready">{notice}</span>
+                </template>
+                <template lwc:else>
+                    <button type="button" class="btn brand" disabled={saveDisabled} onclick={handleSave}>
+                        {saveLabel}
+                    </button>
+                </template>
+            </div>
+        </template>
+    </div>
+</template>

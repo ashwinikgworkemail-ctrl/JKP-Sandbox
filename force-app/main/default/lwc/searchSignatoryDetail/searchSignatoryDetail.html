@@ -1,0 +1,76 @@
+<template>
+    <div class="signatory-container">
+           <div class="section-title-row">
+            <div class="section-heading">
+                <lightning-icon 
+                    icon-name="standard:employee" 
+                    size="small">
+                </lightning-icon>
+                <span>Select Signatory</span>
+            </div>
+        </div>
+              
+        <lightning-input
+            type="search"
+            label="Search Signatory"
+            value={searchKey}
+            placeholder="Search by user name..."
+            onchange={handleSearch}>
+        </lightning-input>
+
+        <template if:true={showResults}>
+            <div class="search-results">
+                <template for:each={signatoryList} for:item="signatory">
+                    <div
+                        key={signatory.Id}
+                        class="result-item"
+                        data-id={signatory.Id}
+                        onclick={handleSelect}>
+
+                        <div class="result-name">
+                            {signatory.Name}
+                        </div>
+
+                        <div class="result-title">
+                            {signatory.Title}
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </template>
+
+        <!-- Selected Signatory -->
+        <template if:true={selectedSignatory}>
+            <div class="selected-card slds-m-top_medium">
+
+                <div>
+                    <strong>{selectedSignatory.Name}</strong>
+                    <p>{selectedSignatory.Title}</p>
+                    <p>{selectedSignatory.Email}</p>
+                </div>
+
+                <lightning-button-icon
+                    icon-name="utility:close"
+                    alternative-text="Remove"
+                    title="Remove Signatory"
+                    onclick={handleClear}>
+                </lightning-button-icon>
+
+            </div>
+        </template>
+
+        <!-- Loading -->
+        <template if:true={isLoading}>
+            <lightning-spinner  size="small" alternative-text="Searching signatories">
+            </lightning-spinner>
+        </template>
+
+        <!-- No Results -->
+        <template if:true={noResults}>
+            <p class="slds-text-color_weak slds-m-top_small">
+                No signatories found.
+            </p>
+        </template>
+
+    </div>
+</template>

@@ -1,0 +1,53 @@
+.intro {
+    max-width: 62rem;
+    color: #444;
+}
+
+.actions {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.actions lightning-input {
+    min-width: 20rem;
+}
+
+.message {
+    border-radius: 0.25rem;
+    padding: 0.75rem 1rem;
+}
+
+.error {
+    color: #8e030f;
+    background: #fef1ee;
+    border: 1px solid #ea001e;
+}
+
+.success {
+    color: #194e31;
+    background: #ebf7e6;
+    border: 1px solid #2e844a;
+}
+
+.preview-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.75rem;
+}
+
+.table-wrap {
+    max-width: 100%;
+    overflow: auto;
+}
+
+.slds-table th,
+.slds-table td {
+    max-width: 22rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}

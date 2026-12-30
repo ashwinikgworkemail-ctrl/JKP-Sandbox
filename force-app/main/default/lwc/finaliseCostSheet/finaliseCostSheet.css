@@ -1,0 +1,5 @@
+@import 'c/jkpActionStyles';
+
+.data-table td input[type="radio"] {
+    transform: scale(1.2);
+}

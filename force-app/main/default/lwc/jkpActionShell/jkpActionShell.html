@@ -1,0 +1,41 @@
+<template>
+    <div class="modal-wrapper">
+        <!-- Brand header -->
+        <div class="brand-header">
+            <div class="brand-header__left">
+                <div class="brand-logo-container">
+                    <img src={logo} alt="John Keells Properties" class="brand-logo" />
+                </div>
+                <div class="brand-header__titles">
+                    <span class="brand-name">{heading}</span>
+                    <template lwc:if={subtitle}>
+                        <span class="brand-subtitle">{subtitle}</span>
+                    </template>
+                </div>
+            </div>
+            <div class="brand-header__right">
+                <slot name="header-actions"></slot>
+            </div>
+        </div>
+        <div class="gold-accent-bar"></div>
+
+        <!-- Body: the screen's own content -->
+        <div class="modal-body-content">
+            <template lwc:if={busy}>
+                <lightning-spinner alternative-text="Working..." size="medium" variant="brand"></lightning-spinner>
+            </template>
+            <slot></slot>
+        </div>
+
+        <!-- Footer: trademark on the left, the screen's buttons on the right -->
+        <div class="footer-container">
+            <div class="footer-trademark">
+                <span class="trademark-icon">🔒</span>
+                <span>John Keells Properties™ • All Rights Reserved</span>
+            </div>
+            <div class="footer-actions">
+                <slot name="footer"></slot>
+            </div>
+        </div>
+    </div>
+</template>

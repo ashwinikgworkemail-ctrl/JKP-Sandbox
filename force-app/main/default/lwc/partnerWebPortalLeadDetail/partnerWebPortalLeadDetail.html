@@ -1,0 +1,115 @@
+<template>
+    <div class="detail">
+        <div class="detail-head">
+            <button class="back-btn" type="button" aria-label="Back" onclick={handleBack}>
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                    <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2"
+                          stroke-linecap="round" stroke-linejoin="round"></path>
+                </svg>
+            </button>
+            <h1 class="detail-title">{labels.TITLE}</h1>
+        </div>
+
+        <template lwc:if={loading}>
+            <div class="loading" role="status"><span class="spinner" aria-hidden="true"></span></div>
+        </template>
+
+        <template lwc:elseif={error}>
+            <div class="banner banner_error" role="alert">
+                <lightning-icon icon-name="utility:error" size="x-small" class="banner-icon"></lightning-icon>
+                <span class="banner-text">{error}</span>
+            </div>
+        </template>
+
+        <template lwc:elseif={showBody}>
+            <div class="detail-grid">
+                <!-- ============ LEFT ============ -->
+                <div class="col">
+                    <section class="card">
+                        <div class="card-top">
+                            <span class="stage-pill">{detail.stage}</span>
+                            <span class="card-icon" aria-hidden="true">
+                                <lightning-icon icon-name="utility:company" size="small"></lightning-icon>
+                            </span>
+                        </div>
+                        <h2 class="lead-heading">{detail.heading}</h2>
+                        <p class="lead-sub">{labels.ASSIGNED}</p>
+
+                        <template lwc:if={detail.mobile}>
+                            <div class="divider"></div>
+                            <div class="contact">
+                                <span class="avatar" aria-hidden="true">{initials}</span>
+                                <span class="contact-text">
+                                    <span class="contact-label">{labels.MOBILE}</span>
+                                    <span class="contact-value">{detail.mobile}</span>
+                                </span>
+                                <a class="call-btn" href={callHref} aria-label="Call this lead">
+                                    <lightning-icon icon-name="utility:call" size="small"></lightning-icon>
+                                </a>
+                            </div>
+                        </template>
+                    </section>
+
+                    <section class="card">
+                        <div class="interest-head">
+                            <p class="card-eyebrow">{labels.INTEREST}</p>
+                            <template lwc:if={detail.landParcel}>
+                                <p class="interest-budget">{detail.landParcel}</p>
+                            </template>
+                        </div>
+                        <div class="interest-body">
+                            <div class="interest-facts">
+                                <h3 class="interest-project">{detail.projectName}</h3>
+                                <template lwc:if={detail.unitType}>
+                                    <p class="fact">
+                                        <lightning-icon icon-name="utility:home" size="xx-small" class="fact-icon"></lightning-icon>
+                                        {detail.unitType}
+                                    </p>
+                                </template>
+                                <template lwc:if={detail.projectArea}>
+                                    <p class="fact">
+                                        <lightning-icon icon-name="utility:expand_alt" size="xx-small" class="fact-icon"></lightning-icon>
+                                        {detail.projectArea}
+                                    </p>
+                                </template>
+                            </div>
+                            <template lwc:if={detail.imageUrl}>
+                                <img class="interest-image" src={detail.imageUrl} alt={detail.projectName} />
+                            </template>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- ============ RIGHT ============ -->
+                <div class="col">
+                    <section class="card">
+                        <p class="card-eyebrow">{labels.ACTIVITY}</p>
+                        <ul class="timeline">
+                            <template for:each={steps} for:item="step">
+                                <li key={step.key} class="step">
+                                    <span class={step.dotClass} aria-hidden="true"></span>
+                                    <span class="step-text">
+                                        <span class={step.labelClass}>{step.label}</span>
+                                        <template lwc:if={step.note}>
+                                            <span class="step-note">{step.note}</span>
+                                        </template>
+                                    </span>
+                                </li>
+                            </template>
+                        </ul>
+                    </section>
+
+                    <section class="card card_dashed">
+                        <p class="card-eyebrow">{labels.REMARKS}</p>
+                        <template lwc:if={hasRemarks}>
+                            <p class="remarks">{detail.remarks}</p>
+                        </template>
+                        <template lwc:else>
+                            <p class="remarks remarks_none">{labels.NO_REMARKS}</p>
+                        </template>
+                    </section>
+                </div>
+            </div>
+        </template>
+    </div>
+</template>

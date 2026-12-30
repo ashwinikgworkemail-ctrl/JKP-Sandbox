@@ -1,0 +1,127 @@
+<template>
+    <div class="visit-modal">
+        <div class="modal-header">
+            <div class="logo-container">
+                <img src={logoWhite} alt="John Keells Logo" class="logo" />
+            </div>
+            <div class="header-title">{pageTitle}</div>
+        </div>
+
+        <div class="modal-body">
+            <template lwc:if={isLoading}>
+                <lightning-spinner alternative-text="Loading..." size="medium"></lightning-spinner>
+            </template>
+
+            <div class="form-container">
+                <template lwc:if={view}>
+                    <div class="context">
+                        <div class="context-item">
+                            <span class="context-label">Ticket</span>
+                            <span class="context-value">{view.caseNumber}</span>
+                        </div>
+                        <div class="context-item">
+                            <span class="context-label">Customer</span>
+                            <span class="context-value">{customerLabel}</span>
+                        </div>
+                        <div class="context-item">
+                            <span class="context-label">Booking</span>
+                            <span class="context-value">{bookingLabel}</span>
+                        </div>
+                        <div class="context-item">
+                            <span class="context-label">Unit</span>
+                            <span class="context-value">{unitLabel}</span>
+                        </div>
+                        <div class="context-item">
+                            <span class="context-label">Unpaid tranche</span>
+                            <span class="context-value">{trancheLabel}</span>
+                        </div>
+                    </div>
+                </template>
+
+                <template lwc:if={nothingToDo}>
+                    <div class="notice">{nothingToDoMessage}</div>
+                </template>
+
+                <template lwc:if={hasStep}>
+                    <!-- ===================================================== what is owed -->
+                    <h2 class="section-title">1. What is owed</h2>
+                    <div class="money">
+                        <div class="money-cell">
+                            <span class="read-label">Outstanding principal</span>
+                            <div class="money-value">{principalLabel}</div>
+                        </div>
+                        <div class="money-cell">
+                            <span class="read-label">Accrued interest</span>
+                            <div class="money-value">{interestLabel}</div>
+                        </div>
+                        <div class="money-cell money-cell_total">
+                            <span class="read-label">Total demanded</span>
+                            <div class="money-value">{totalLabel}</div>
+                        </div>
+                    </div>
+                    <p class="hint">{interestNote}</p>
+
+                    <!-- ===================================================== the chain so far -->
+                    <h2 class="section-title">2. What the customer has already had</h2>
+                    <div class="chains">
+                        <template for:each={chainRows} for:item="row">
+                            <div key={row.key} class={row.rowClass}>
+                                <span class="chain-state" aria-hidden="true">
+                                    <lightning-icon icon-name={row.icon} size="x-small"
+                                        variant={row.iconVariant}></lightning-icon>
+                                </span>
+                                <span class="chain-name">{row.label}</span>
+                                <span class="chain-when">{row.when}</span>
+                            </div>
+                        </template>
+                    </div>
+
+                    <template lwc:if={holdHistory}>
+                        <div class="notice slds-m-top_small">{holdHistory}</div>
+                    </template>
+
+                    <!-- ===================================================== the decision -->
+                    <h2 class="section-title">3. Your decision</h2>
+                    <template lwc:if={isLetterStep}>
+                        <div class="notice notice_stop slds-m-bottom_small">
+                            <b>This is the last step.</b> Sending the Letter of Termination ends the
+                            customer's sale agreement.
+                        </div>
+                    </template>
+
+                    <lightning-radio-group name="choice" label="Send it or hold it"
+                        options={choices} value={choice} onchange={handleChoice}
+                        type="radio" required></lightning-radio-group>
+
+                    <template lwc:if={isSending}>
+                        <c-case-clm-document class="clm-doc slds-m-top_small" record-id={caseId}
+                            config-key={clmKey} heading={clmHeading}
+                            hint="Generate it and read it. This PDF is filed on the ticket and emailed to the customer when you send."
+                            onready={handleClmReady} oncleared={handleClmCleared}></c-case-clm-document>
+                        <div class="notice notice_stop slds-m-top_small">{sendConsequence}</div>
+                        <lightning-textarea class="slds-m-top_small" label="Remarks (optional)"
+                            value={remarks} onchange={handleRemarks}></lightning-textarea>
+                    </template>
+
+                    <template lwc:if={isHolding}>
+                        <div class="notice slds-m-top_small">{holdConsequence}</div>
+                        <lightning-textarea class="slds-m-top_small" label="Why are you holding it?"
+                            value={holdReason} onchange={handleHoldReason} required></lightning-textarea>
+                    </template>
+                </template>
+            </div>
+        </div>
+
+        <div class="modal-footer">
+            <div class="footer-copyright">&#128274; John Keells Properties&trade; &bull; All Rights Reserved</div>
+            <div class="footer-actions">
+                <button class="footer-btn cancel-btn" onclick={handleCancel}>Cancel</button>
+                <template lwc:if={hasStep}>
+                    <button class="footer-btn primary-btn" onclick={handleConfirm} disabled={isBusy}>
+                        {actionLabel}
+                    </button>
+                </template>
+            </div>
+        </div>
+    </div>
+</template>

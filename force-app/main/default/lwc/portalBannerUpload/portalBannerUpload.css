@@ -1,0 +1,202 @@
+/* The Upload Banner quick action. The preview is shown at the shape of the portal's banner slot, so what the
+   picture will look like there is what the page shows here. */
+
+.banner-action {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 4px 2px 2px;
+    font-size: 13px;
+    color: #2e3d55;
+}
+
+/* ---------- the rules ---------- */
+
+.rules {
+    padding: 12px 14px;
+    border: 1px solid #e3e8ef;
+    border-left: 3px solid #0176d3;
+    border-radius: 6px;
+    background: #f3f8fd;
+}
+
+.rules-title {
+    margin: 0 0 8px;
+    font-weight: 600;
+    color: #16325c;
+}
+
+.rules-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 20px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.rules-list li {
+    display: flex;
+    gap: 8px;
+}
+
+.rules-label {
+    flex: 0 0 72px;
+    color: #6b7688;
+}
+
+.rules-value {
+    font-weight: 600;
+    color: #16325c;
+}
+
+/* ---------- previews ---------- */
+
+.section-label {
+    margin: 0 0 6px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #6b7688;
+}
+
+.current-img,
+.preview-img {
+    display: block;
+    width: 100%;
+    /* The portal's banner: 3.75 wide for every 1 tall, cropped exactly as it will be there */
+    aspect-ratio: 3.75 / 1;
+    object-fit: cover;
+    border-radius: 8px;
+    background: #16325c;
+}
+
+.chosen-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+    margin-top: 8px;
+}
+
+.chosen-name {
+    font-weight: 600;
+    color: #16325c;
+    overflow-wrap: anywhere;
+}
+
+.chosen-size {
+    color: #6b7688;
+}
+
+.link-btn {
+    margin-left: auto;
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    color: #0176d3;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+/* ---------- the drop zone ---------- */
+
+.drop-zone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 26px 16px;
+    border: 2px dashed #c9d2e0;
+    border-radius: 10px;
+    background: #fafbfd;
+    text-align: center;
+}
+
+.drop-zone_bad {
+    border-color: #ea001e;
+    background: #fef1f1;
+}
+
+.drop-icon {
+    width: 30px;
+    height: 30px;
+    color: #0176d3;
+}
+
+.drop-text {
+    margin: 0;
+    color: #6b7688;
+}
+
+.browse-btn {
+    padding: 6px 18px;
+    border: 1px solid #0176d3;
+    border-radius: 4px;
+    background: #fff;
+    font: inherit;
+    font-weight: 600;
+    color: #0176d3;
+    cursor: pointer;
+}
+
+.browse-btn:hover {
+    background: #eef6fd;
+}
+
+/* Opened by the Choose a file button, so the browser's own control is never shown */
+.file-input {
+    display: none;
+}
+
+/* ---------- the rest ---------- */
+
+.error {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    background: #fef1f1;
+    border: 1px solid #f5c6c6;
+}
+
+.error-text {
+    color: #a82a2a;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.foot {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-top: 4px;
+    border-top: 1px solid #e3e8ef;
+    margin-top: 2px;
+    padding-top: 14px;
+}
+
+.foot-actions {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+}
+
+.remove-btn {
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    color: #a82a2a;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.remove-btn[disabled] {
+    color: #b9c0cc;
+    cursor: default;
+}

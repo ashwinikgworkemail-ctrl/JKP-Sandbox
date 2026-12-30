@@ -1,0 +1,132 @@
+@import 'c/commissionStyles';
+
+/* Layout of this screen only (the approved mock-up targets.html); colours, cards, pills and the table come from
+   c/commissionStyles. The screen reads as one group per manager: the manager's line is the parent, the team stands
+   under it joined by a line, and each line says whose target it is and where that target comes from. */
+
+/* Which project and which configuration */
+.pick { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px 14px; }
+.pick .f-project { flex: 0 1 214px; }
+.pick .f-config { flex: 0 1 296px; }
+.pick .basis { margin-left: auto; padding-bottom: 8px; font-size: 13px; color: var(--muted); }
+.tcard { position: relative; padding: 6px 16px 14px; }
+
+/* The fold arrows, links and footer buttons are real buttons */
+button { font-family: inherit; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
+button.link { border: 0; background: transparent; padding: 0; }
+button.link:hover { text-decoration: underline; }
+button.link:disabled { color: var(--ink-soft); cursor: default; text-decoration: none; }
+.btn:disabled { filter: none; }
+
+/* Loading, error and empty states */
+.state { position: relative; min-height: 10rem; }
+.stateaction { margin-top: 10px; }
+.actionerror { margin-top: 12px; }
+.empty { min-height: 108px; }
+
+/* The table: a narrow page scrolls it sideways instead of squeezing the columns */
+.tablewrap { overflow-x: auto; }
+table.grid.targets { min-width: 900px; }
+table.grid.targets th, table.grid.targets td { padding-left: 9px; padding-right: 9px; }
+table.grid.targets td { white-space: nowrap; }
+table.grid.targets th { padding-top: 2px; }
+col.c-target { width: 222px; }
+col.c-actual { width: 104px; }
+col.c-result { width: 136px; }
+col.c-rate { width: 112px; }
+col.c-from { width: 104px; }
+
+/* One manager and their team read as one block: the manager's line is tinted and starts the group,
+   the team's lines are plain and are joined to it by the line drawn in the name column */
+table.grid.targets tr.group > td { background: var(--group-bg); border-top: 1px solid var(--group-line); border-bottom-color: var(--group-line); }
+table.grid.targets tbody tr:first-child > td { border-top: 0; }
+table.grid.targets tr.sub > td { background: var(--surface); border-bottom-color: var(--line-soft); }
+table.grid.targets tbody tr:hover > td { background: var(--row-hover); }
+
+/* Person: the name first, the designation beside it, and for a manager the team line under it */
+.person { display: flex; align-items: flex-start; gap: 7px; }
+.pbody { min-width: 0; }
+.nameline { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 7px; }
+.person .name { font-size: 14px; font-weight: 600; color: var(--ink); }
+table.grid.targets tr.group .person .name { font-size: 14.5px; font-weight: 700; color: var(--navy); }
+.person .role { font-size: 12.5px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.person .role::before { content: "·"; margin-right: 7px; color: var(--grey-line); }
+.person .team { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 8px; margin-top: 2px; font-size: 12.5px; font-weight: 400; color: var(--muted); line-height: 1.3; white-space: normal; }
+.person .teamtext { max-width: 24rem; }
+/* What the team's targets add up to, on the manager's line */
+.teamtotal { padding: 1px 8px; border-radius: var(--r-pill); border: 1px solid var(--blue-line); background: var(--blue-bg); color: var(--blue-ink); font-size: 12px; font-weight: 700; white-space: nowrap; }
+
+/* The fold arrow sits at the head of the line that joins the team to its manager */
+.fold { flex: none; display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin: 1px 0 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--navy); transition: background-color var(--ease), color var(--ease); }
+.fold:hover { background: var(--blue-bg); color: var(--blue); }
+.fold svg { width: 14px; height: 14px; }
+
+/* A team member stands under the name of the manager, joined by the line; a person without a manager
+   stands in line with the manager names */
+table.grid.targets td.who { position: relative; }
+table.grid.targets td.who.sub { padding-left: 46px; }
+table.grid.targets td.who.solo { padding-left: 34px; }
+/* Down from the manager's arrow to the first member */
+td.who.group.open::after { content: ""; position: absolute; left: 17px; top: 50%; bottom: -1px; width: 2px; background: var(--group-line); }
+/* Through each member, and the elbow across to the name; the last member stops the line halfway */
+td.who.sub::before { content: ""; position: absolute; left: 17px; top: -1px; bottom: 0; width: 2px; background: var(--group-line); }
+td.who.sub.last::before { bottom: auto; height: calc(50% + 1px); }
+td.who.sub::after { content: ""; position: absolute; left: 17px; top: calc(50% - 1px); width: 22px; height: 2px; background: var(--group-line); }
+
+/* Target: the box, and beside it where that target comes from — the default of the configuration,
+   or one set for this person — with the link back to the default and what it was before an unsaved change */
+.tgt { display: flex; align-items: center; gap: 9px; min-height: 34px; }
+.tgt lightning-input { flex: none; width: 82px; }
+.tgt.wide lightning-input { width: 142px; }
+.tgt .fixed { min-width: 50px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums lining-nums; }
+.tgt .side { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 8px; min-width: 0; line-height: 1.3; }
+/* Where the target comes from: inherited from the configuration, or set for this person */
+.tgt .hint { padding: 1px 8px; border-radius: var(--r-pill); border: 1px solid transparent; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.tgt .hint.inherited { background: var(--grey-bg); border-color: var(--grey-line); color: var(--muted); }
+.tgt .hint.own { background: var(--amber-bg); border-color: var(--amber-line); color: var(--amber); }
+.tgt .was { font-size: 12.5px; font-weight: 600; color: var(--blue); }
+.cellerror { margin-top: 3px; }
+/* A changed target gets the blue border, an unusable one the red one */
+.tgt.editing lightning-input { --slds-c-input-color-border: var(--blue); --slds-c-input-shadow: 0 0 0 2px rgba(27, 95, 214, 0.18); }
+.tgt.invalid lightning-input { --slds-c-input-color-border: var(--red); --slds-c-input-shadow: 0 0 0 2px rgba(186, 5, 23, 0.12); }
+
+/* Rates are read-only here: the figure and a lock of its own width, so the figures line up on the decimal point */
+.rate { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; font-variant-numeric: tabular-nums lining-nums; }
+.rate svg { flex: none; width: 13px; height: 13px; margin-top: -1px; color: var(--ink-soft); }
+.tcard .note { margin-top: 12px; }
+.tcard .note div + div { margin-top: 2px; }
+
+/* Footer: the change, from when, why, and the two buttons */
+.footerbar { flex-wrap: wrap; }
+.footerbar .change { flex: none; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.footerbar .inline { flex: none; display: flex; align-items: center; gap: 7px; }
+.footerbar .change + .inline { margin-left: 8px; }
+.footerbar .inline.wide { flex: 1 1 14rem; min-width: 0; }
+.footerbar .f-reason { flex: 1 1 auto; min-width: 0; }
+.footerbar .f-from { width: 150px; }
+.footerbar .actions { flex: none; display: flex; gap: 8px; }
+.formerror { margin-top: 6px; text-align: right; }
+
+/* A phone or a narrow record-page column: the pickers stack and the person column stays in view
+   while the figures scroll sideways */
+@media (max-width: 720px) {
+    .tcard { padding: 6px 10px 12px; }
+    .pick .f-project, .pick .f-config { flex: 1 1 100%; }
+    .pick .basis { margin-left: 0; padding-bottom: 0; }
+    table.grid.targets { min-width: 780px; }
+    col.c-target { width: 190px; }
+    table.grid.targets th:first-child, table.grid.targets td.who { position: sticky; left: 0; z-index: 1; background: var(--surface); box-shadow: 1px 0 0 var(--line); }
+    table.grid.targets th:first-child { z-index: 2; }
+    table.grid.targets tr.group > td.who { background: var(--group-bg); }
+    .person .teamtext { max-width: 11rem; }
+    /* the designation goes under the name instead of beside it, so no separator is left hanging */
+    .nameline { display: block; }
+    .person .role { display: block; margin-top: 1px; }
+    .person .role::before { content: none; }
+    .footerbar .change { white-space: normal; }
+    .footerbar .actions { flex: 1 1 auto; justify-content: flex-end; }
+}
+
+/* Text for screen readers only */
+.assistive { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

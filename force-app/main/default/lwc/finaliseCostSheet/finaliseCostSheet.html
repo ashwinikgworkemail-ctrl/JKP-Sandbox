@@ -1,0 +1,168 @@
+<template>
+    <c-jkp-action-shell heading="Finalise Cost Sheet" subtitle={stepSubtitle} busy={isBusy}>
+        <template lwc:if={error}>
+            <div class="error-banner" role="alert">
+                <lightning-icon icon-name="utility:error" size="x-small"></lightning-icon>
+                <span>{errorText}</span>
+            </div>
+        </template>
+
+        <!-- Step 1: choose the cost sheet -->
+        <template lwc:if={isSelectStep}>
+            <div class="form-section">
+                <div class="section-title-row">
+                    <div class="section-heading"><span class="step-badge">1</span><span>Cost Sheets</span></div>
+                    <span class="section-hint">Select the cost sheet to finalise</span>
+                </div>
+                <template lwc:if={noCostSheets}>
+                    <div class="info-banner"><lightning-icon icon-name="utility:info" size="x-small"></lightning-icon>
+                        <span>This booking has no cost sheet yet. Generate one first.</span></div>
+                </template>
+                <div class="table-wrapper">
+                    <table class="data-table">
+                        <thead>
+                            <tr><th>Select</th><th>Name</th><th>Payment Plan</th><th>Plan Type</th><th>Created Date</th></tr>
+                        </thead>
+                        <tbody>
+                            <template for:each={costSheetRecords} for:item="costSheet">
+                                <tr key={costSheet.Id}>
+                                    <td><input type="radio" name="costSheetSelect" value={costSheet.Id}
+                                        checked={costSheet.isSelected} onchange={handleRadioChange} /></td>
+                                    <td>{costSheet.Name}</td>
+                                    <td>{costSheet.planName}</td>
+                                    <td>{costSheet.planType}</td>
+                                    <td>{costSheet.trimmedCreatedDate}</td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </template>
+
+        <!-- Step 2: review the schedule and the pricing -->
+        <template lwc:if={isReviewStep}>
+            <div class="form-section">
+                <div class="section-title-row">
+                    <div class="section-heading"><span class="step-badge">2</span><span>Payment Schedule</span></div>
+                </div>
+                <div class="table-wrapper">
+                    <table class="data-table">
+                        <thead>
+                            <tr><th>No.</th><th>Installment</th><th class="num">Installment (%)</th><th class="num">Agr. Value</th>
+                                <th class="num">Tax Amount</th><th class="num">Oth. Charges</th><th class="num">Oth. Tax Amount</th>
+                                <th>Demand Date</th><th>Due Date</th></tr>
+                        </thead>
+                        <tbody>
+                            <template for:each={paymentSchedules} for:item="schedule">
+                                <tr key={schedule.serialNumber}>
+                                    <td>{schedule.serialNumber}</td>
+                                    <td>{schedule.Name}</td>
+                                    <td class="num">{schedule.Installment__c}</td>
+                                    <td class="num">{schedule.Agreement_Value__c}</td>
+                                    <td class="num">{schedule.Tax_Amount__c}</td>
+                                    <td class="num">{schedule.Other_Charges__c}</td>
+                                    <td class="num">{schedule.Other_Tax_Amount__c}</td>
+                                    <td>{schedule.Pay_Date__c}</td>
+                                    <td>{schedule.Due_Date__c}</td>
+                                </tr>
+                            </template>
+                        </tbody>
+                        <tfoot>
+                            <tr><td></td><td>TOTAL</td><td class="num">{installment}</td><td class="num">{totalsDisplay.agreementValue}</td>
+                                <td class="num">{totalsDisplay.taxAmount}</td><td class="num">{totalsDisplay.otherCharges}</td><td class="num">{totalsDisplay.otherTaxAmount}</td>
+                                <td></td><td></td></tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+            <div class="form-section">
+                <div class="section-title-row">
+                    <div class="section-heading"><span class="step-badge">3</span><span>Pricing Elements</span></div>
+                </div>
+                <div class="table-wrapper">
+                    <table class="data-table">
+                        <thead>
+                            <tr><th>Name</th><th>Condition</th><th class="num">Tax %</th><th class="num">Quantity</th><th class="num">Rate</th>
+                                <th class="num">Amount</th><th class="num">Discount (on Rate)</th><th class="num">Amount without Tax</th>
+                                <th class="num">Tax Amount</th><th class="num">Actual Amount</th></tr>
+                        </thead>
+                        <tbody>
+                            <template for:each={pricingRows} for:item="line">
+                                <tr key={line.Id}>
+                                    <td>{line.Line_Name__c}</td>
+                                    <td>{line.Condition_Type__c}</td>
+                                    <td class="num">{line.Tax_Percentage__c}</td>
+                                    <td class="num">{line.Quantity__c}</td>
+                                    <td class="num">{line.Rate__c}</td>
+                                    <td class="num">{line.Amount__c}</td>
+                                    <td class="num">{line.Discount_Amount__c}</td>
+                                    <td class="num">{line.Total_Amount_Excluding_Tax__c}</td>
+                                    <td class="num">{line.Tax_Amount__c}</td>
+                                    <td class="num">{line.Actual_Amount__c}</td>
+                                </tr>
+                            </template>
+                        </tbody>
+                        <tfoot>
+                            <tr><td></td><td>TOTAL</td><td></td><td></td><td></td>
+                                <td class="num">{totalsDisplay.pricingAmount}</td><td class="num">{totalsDisplay.pricingDiscount}</td>
+                                <td class="num">{totalsDisplay.pricingWithoutTax}</td><td class="num">{totalsDisplay.pricingTax}</td>
+                                <td class="num">{totalsDisplay.pricingActual}</td></tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </template>
+
+        <!-- Step 3: confirm -->
+        <template lwc:if={showHoldConfirmation}>
+            <div class="warning-banner">
+                <lightning-icon icon-name="utility:lock" size="x-small"></lightning-icon>
+                <div>
+                    <strong>Finalise this cost sheet?</strong>
+                    <ul class="banner-list">
+                        <li>The unit and its car parks go On Hold.</li>
+                        <li>The payment schedule is created on the booking.</li>
+                        <li>The booking moves to Offer Letter and Deposit Collection.</li>
+                    </ul>
+                    Nothing is saved if any step fails.
+                </div>
+            </div>
+        </template>
+
+        <!-- Step 4 (standard plan): with or without escrow -->
+        <template lwc:if={showEscrowConfirmation}>
+            <div class="form-section">
+                <div class="section-title-row">
+                    <div class="section-heading"><span class="step-badge">4</span><span>Escrow Account</span>
+                        <abbr class="slds-required" title="required">*</abbr></div>
+                </div>
+                <p class="section-hint slds-m-bottom_small">Collect this booking's payments into an escrow account, or into the project's virtual account?</p>
+                <lightning-radio-group name="escrowOption" label="Escrow Account" variant="label-hidden" options={escrowOptions}
+                    value={selectedEscrowOption} type="radio" onchange={handleEscrowOptionChange}></lightning-radio-group>
+            </div>
+        </template>
+
+        <div slot="footer">
+            <template lwc:if={isSelectStep}>
+                <lightning-button label="Next" variant="brand" icon-name="utility:forward" icon-position="right" onclick={handleNext}
+                    disabled={nextDisabled} class="btn-confirm"></lightning-button>
+            </template>
+            <template lwc:if={isReviewStep}>
+                <lightning-button label="Back" onclick={handleBack} class="slds-m-right_x-small"></lightning-button>
+                <lightning-button label="Finalise" variant="brand" icon-name="utility:check" onclick={handleFinalizeClick}
+                    disabled={isDisabledApproval} class="btn-confirm"></lightning-button>
+            </template>
+            <template lwc:if={showHoldConfirmation}>
+                <lightning-button label="Cancel" onclick={handleHoldCancel} class="slds-m-right_x-small"></lightning-button>
+                <lightning-button label="Confirm" variant="brand" icon-name="utility:check" onclick={handleHoldConfirm}
+                    disabled={isDisabledApproval} class="btn-confirm"></lightning-button>
+            </template>
+            <template lwc:if={showEscrowConfirmation}>
+                <lightning-button label="Cancel" onclick={handleEscrowCancel} class="slds-m-right_x-small"></lightning-button>
+                <lightning-button label="Confirm" variant="brand" icon-name="utility:check" onclick={handleEscrowConfirm}
+                    disabled={isEscrowConfirmDisabled} class="btn-confirm"></lightning-button>
+            </template>
+        </div>
+    </c-jkp-action-shell>
+</template>

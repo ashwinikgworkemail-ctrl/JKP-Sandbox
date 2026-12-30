@@ -1,0 +1,410 @@
+@import 'c/jkpActionStyles';
+
+
+
+/* =========================================================
+   BODY
+========================================================= */
+
+.modal-body {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    background: #ffffff;
+    padding: 18px 20px;
+    box-sizing: border-box;
+}
+
+/* =========================================================
+   SECTION TITLE
+========================================================= */
+
+.section-title {
+    margin: 0 0 14px;
+    font-size: 16px;
+    font-weight: 700;
+    color: #181818;
+}
+
+/* =========================================================
+   TABLE WRAPPER
+   No horizontal scrollbar
+========================================================= */
+
+.table-wrapper {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: hidden;
+    overflow-y: visible;
+    border: 1px solid #d8dde6;
+    border-radius: 5px;
+    background: #ffffff;
+    box-sizing: border-box;
+}
+
+/* =========================================================
+   TABLE
+========================================================= */
+
+.visit-table {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+    border-collapse: collapse;
+    border-spacing: 0;
+}
+
+/* =========================================================
+   COLUMN WIDTHS
+   Total = 100%
+========================================================= */
+
+.visit-table th,
+.visit-table td {
+    width: 14.285714%;
+}
+
+/* =========================================================
+   TABLE HEADER
+========================================================= */
+
+.visit-table th {
+    background: #f3f3f3;
+    color: #181818;
+    padding: 10px 6px;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.4;
+    border-bottom: 1px solid #d8dde6;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: normal;
+    vertical-align: middle;
+    box-sizing: border-box;
+}
+
+/* =========================================================
+   TABLE BODY
+========================================================= */
+
+.visit-table td {
+    padding: 10px 6px;
+    color: #181818;
+    font-size: 12px;
+    line-height: 1.5;
+    border-bottom: 1px solid #e5e5e5;
+    vertical-align: middle;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: normal;
+    box-sizing: border-box;
+}
+
+.visit-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.visit-table tbody tr:hover {
+    background: #fafafa;
+}
+
+/* =========================================================
+   VISIT LINK
+========================================================= */
+
+.visit-link {
+    display: inline;
+    color: #1b5297;
+    text-decoration: none;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    word-break: normal;
+}
+
+.visit-link:hover {
+    text-decoration: underline;
+}
+
+/* =========================================================
+   ACTION BUTTONS
+========================================================= */
+
+.action-buttons {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 5px;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.action-btn {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    padding: 6px 8px;
+    border: 1px solid #d8dde6;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.35;
+    background: #ffffff;
+    cursor: pointer;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    box-sizing: border-box;
+    transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+/* Completed */
+
+.completed-btn {
+    color: #2e844a;
+    border-color: #b7d8c1;
+}
+
+.completed-btn:hover {
+    background: #eaf6ed;
+    border-color: #2e844a;
+}
+
+/* Cancelled */
+
+.cancelled-btn {
+    color: #ba0517;
+    border-color: #e2b4b9;
+}
+
+.cancelled-btn:hover {
+    background: #fcebec;
+    border-color: #ba0517;
+}
+
+/* Rescheduled */
+
+.reschedule-btn {
+    color: #7c3aed;
+    border-color: #c9b8f5;
+}
+
+.reschedule-btn:hover {
+    background: #f3efff;
+    border-color: #7c3aed;
+}
+
+.action-btn:active {
+    transform: scale(0.98);
+}
+
+.action-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.no-action {
+    display: inline-block;
+    color: #706e6b;
+    text-align: center;
+}
+
+/* =========================================================
+   CANCELLATION FORM
+========================================================= */
+
+.inline-cancellation-form {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.inline-cancellation-form lightning-textarea {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.cancellation-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.cancellation-confirm-btn {
+    border: 1px solid #ba0517;
+    background: #ba0517;
+    color: #ffffff;
+}
+
+.cancellation-confirm-btn:hover {
+    border-color: #8e0311;
+    background: #8e0311;
+}
+
+.cancellation-confirm-btn:disabled {
+    border-color: #c9c9c9;
+    background: #c9c9c9;
+    cursor: not-allowed;
+}
+
+/* =========================================================
+   PAGINATION
+========================================================= */
+
+.pagination-container {
+    width: 100%;
+    max-width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 12px 16px 16px;
+    background: #ffffff;
+    border-top: 1px solid #d8dde6;
+    box-sizing: border-box;
+}
+
+/* =========================================================
+   CREATE VISIT FORM
+========================================================= */
+
+.form-container {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    padding: 4px 10px 10px;
+    box-sizing: border-box;
+}
+
+.form-container lightning-input,
+.form-container lightning-textarea,
+.form-container lightning-combobox,
+.form-container lightning-record-picker {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    margin-bottom: 16px;
+    box-sizing: border-box;
+}
+
+/* =========================================================
+   TABLET
+========================================================= */
+
+@media screen and (max-width: 900px) {
+    .modal-body {
+        padding: 12px;
+    }
+
+    .visit-table th,
+    .visit-table td {
+        padding: 8px 4px;
+        font-size: 11px;
+    }
+
+    .action-buttons {
+        gap: 4px;
+    }
+
+    .action-btn {
+        padding: 5px 6px;
+        font-size: 10px;
+    }
+
+    .modal-footer {
+        padding: 12px;
+    }
+}
+
+/* =========================================================
+   MOBILE
+========================================================= */
+
+@media screen and (max-width: 600px) {
+    .modal-header {
+        min-height: 76px;
+        padding: 10px 12px;
+    }
+
+    .logo-container {
+        flex-basis: 115px;
+        height: 48px;
+        margin-right: 10px;
+    }
+
+    .logo {
+        max-width: 105px;
+        max-height: 40px;
+    }
+
+    .header-title {
+        font-size: 15px;
+    }
+
+    .modal-body {
+        padding: 10px;
+    }
+
+    .section-title {
+        font-size: 15px;
+    }
+
+    .visit-table th,
+    .visit-table td {
+        padding: 6px 3px;
+        font-size: 10px;
+    }
+
+    .action-buttons {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 5px;
+    }
+
+    .action-btn {
+        width: 100%;
+        padding: 6px 3px;
+        font-size: 10px;
+    }
+
+    .modal-footer {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 12px;
+        gap: 12px;
+    }
+
+    .footer-copyright {
+        font-size: 11px;
+    }
+
+    .footer-actions {
+        width: 100%;
+        justify-content: flex-end;
+        gap: 8px;
+    }
+
+    .footer-btn {
+        padding: 8px 12px;
+    }
+
+    .form-container {
+        padding: 4px 0 10px;
+    }
+
+    .cancellation-dialog {
+        padding: 18px;
+    }
+}

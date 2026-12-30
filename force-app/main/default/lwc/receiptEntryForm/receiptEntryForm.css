@@ -1,0 +1,88 @@
+@import 'c/jkpActionStyles';
+
+/* Laid out like Finance's receipt confirmation sheet: navy title and section bars,
+   label | value rows with the values in light-blue cells, the declaration in a yellow box. */
+.rcf {
+    --rcf-navy: #1b365d;
+    --rcf-cell: #edf3fa;
+    --rcf-line: #c9d6e6;
+    --rcf-note: #fff2cc;
+    font-family: Georgia, 'Times New Roman', serif;
+    border: 1px solid var(--rcf-navy);
+    background: #ffffff;
+}
+.rcf-title {
+    background: var(--rcf-navy);
+    color: #ffffff;
+    text-align: center;
+    font-weight: 700;
+    font-size: 1.05rem;
+    line-height: 1.5;
+    padding: 10px 12px;
+}
+.rcf-subtitle {
+    text-align: center;
+    font-style: italic;
+    font-size: 0.75rem;
+    color: #3e3e3c;
+    padding: 6px 12px 10px;
+}
+.rcf-section {
+    background: var(--rcf-navy);
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 0.8rem;
+    padding: 6px 10px;
+    margin: 10px 12px 0;
+}
+.rcf-row {
+    display: grid;
+    grid-template-columns: 42% 58%;
+    margin: 0 12px;
+    border-bottom: 1px solid var(--rcf-line);
+    min-height: 34px;
+}
+.rcf-label {
+    font-weight: 700;
+    font-size: 0.8rem;
+    color: #181818;
+    padding: 6px 10px 6px 4px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    align-content: center;
+    column-gap: 2px;
+}
+.rcf-hint {
+    flex-basis: 100%;
+    font-weight: 400;
+    font-style: italic;
+    font-size: 0.7rem;
+    color: #706e6b;
+}
+.rcf-value {
+    background: var(--rcf-cell);
+    padding: 3px 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    font-family: var(--lwc-fontFamily, 'Salesforce Sans', Arial, sans-serif);
+}
+.rcf-readonly {
+    font-size: 0.82rem;
+    color: #181818;
+}
+.rcf-confirm {
+    background: var(--rcf-note);
+    border: 1px solid #e8d48b;
+    margin: 14px 12px 12px;
+    padding: 10px 12px;
+    font-size: 0.78rem;
+}
+.rcf-note {
+    grid-column: 1 / -1;
+    font-style: italic;
+    font-size: 0.78rem;
+    color: #706e6b;
+    padding: 8px 4px;
+}

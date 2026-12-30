@@ -1,0 +1,73 @@
+<template>
+    <lightning-card title="Portal Banner" icon-name="utility:image">
+      <div class="banner-action">
+
+        <!-- What a good banner looks like, said before anything is chosen -->
+        <div class="rules">
+            <p class="rules-title">Shown across the top of the Partner Portal home page, for every channel partner.</p>
+            <ul class="rules-list">
+                <li><span class="rules-label">Best size</span><span class="rules-value">{idealText}</span></li>
+                <li><span class="rules-label">Accepted</span><span class="rules-value">{rangeText} pixels</span></li>
+                <li><span class="rules-label">File type</span><span class="rules-value">PNG, JPG or JPEG</span></li>
+                <li><span class="rules-label">File size</span><span class="rules-value">{maxSizeText} or smaller</span></li>
+            </ul>
+        </div>
+
+        <!-- The banner the project has now -->
+        <template lwc:if={hasCurrentBanner}>
+            <div class="current">
+                <p class="section-label">Live on the portal now</p>
+                <img src={currentBanner} alt="Current banner" class="current-img" />
+            </div>
+        </template>
+
+        <!-- Choosing one -->
+        <template lwc:if={hasChosen}>
+            <div class="chosen">
+                <p class="section-label">New banner</p>
+                <img src={previewUrl} alt="New banner" class="preview-img" />
+                <div class="chosen-row">
+                    <span class="chosen-name">{fileName}</span>
+                    <span class="chosen-size">{previewSize}</span>
+                    <button class="link-btn" type="button" onclick={handleClearChoice}>Choose a different picture</button>
+                </div>
+            </div>
+        </template>
+
+        <template lwc:else>
+            <div class={dropZoneClass} ondragover={handleDragOver} ondrop={handleDrop}>
+                <svg class="drop-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 16V4M7.5 8.5L12 4l4.5 4.5M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"
+                          fill="none" stroke="currentColor" stroke-width="1.7"
+                          stroke-linecap="round" stroke-linejoin="round"></path>
+                </svg>
+                <p class="drop-text">Drop a picture here, or</p>
+                <button class="browse-btn" type="button" onclick={handleBrowse}>Choose a file</button>
+                <input type="file" accept={accept} onchange={handleFileChange} class="file-input" />
+            </div>
+        </template>
+
+        <template lwc:if={hasError}>
+            <div class="error" role="alert">
+                <lightning-icon icon-name="utility:error" size="x-small" variant="error"></lightning-icon>
+                <span class="error-text">{error}</span>
+            </div>
+        </template>
+
+        <template lwc:if={saving}>
+            <lightning-spinner alternative-text="Saving" size="small"></lightning-spinner>
+        </template>
+
+        <div class="foot">
+            <template lwc:if={hasCurrentBanner}>
+                <button class="remove-btn" type="button" onclick={handleRemove} disabled={saving}
+                        title="Deletes the banner file; it goes to the Recycle Bin">Remove banner</button>
+            </template>
+            <div class="foot-actions">
+                <lightning-button variant="brand" label="Upload Banner" onclick={handleSave}
+                                  disabled={saveDisabled} class="save-btn"></lightning-button>
+            </div>
+        </div>
+      </div>
+    </lightning-card>
+</template>

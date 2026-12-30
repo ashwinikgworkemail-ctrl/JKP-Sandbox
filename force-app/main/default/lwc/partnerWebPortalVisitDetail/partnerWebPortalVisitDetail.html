@@ -1,0 +1,136 @@
+<template>
+    <div class="detail">
+        <div class="detail-head">
+            <button class="back-btn" type="button" aria-label="Back" onclick={handleBack}>
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                    <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2"
+                          stroke-linecap="round" stroke-linejoin="round"></path>
+                </svg>
+            </button>
+            <h1 class="detail-title">{labels.TITLE}</h1>
+        </div>
+
+        <template lwc:if={loading}>
+            <div class="loading" role="status"><span class="spinner" aria-hidden="true"></span></div>
+        </template>
+
+        <template lwc:elseif={error}>
+            <div class="banner banner_error" role="alert">
+                <lightning-icon icon-name="utility:error" size="x-small" class="banner-icon"></lightning-icon>
+                <span class="banner-text">{error}</span>
+            </div>
+        </template>
+
+        <template lwc:elseif={showBody}>
+            <template lwc:if={done}>
+                <div class="banner banner_done" role="status">
+                    <lightning-icon icon-name="utility:success" size="x-small" class="banner-icon"></lightning-icon>
+                    <span class="banner-text">{done}</span>
+                </div>
+            </template>
+
+            <section class="card">
+                <span class="status-pill">{detail.status}</span>
+
+                <template lwc:if={detail.customer}>
+                    <h2 class="visit-customer">{detail.customer}</h2>
+                </template>
+
+                <template lwc:if={detail.projectName}>
+                    <p class="fact">
+                        <lightning-icon icon-name="utility:company" size="x-small" class="fact-icon"></lightning-icon>
+                        {detail.projectName}
+                    </p>
+                </template>
+
+                <template lwc:if={detail.completedAt}>
+                    <p class="fact">
+                        <lightning-icon icon-name="utility:event" size="x-small" class="fact-icon"></lightning-icon>
+                        {detail.completedAt}
+                    </p>
+                </template>
+            </section>
+
+            <section class="card">
+                <p class="card-eyebrow">{labels.ACTIVITY}</p>
+                <ul class="timeline">
+                    <template for:each={steps} for:item="step">
+                        <li key={step.key} class="step">
+                            <span class={step.dotClass} aria-hidden="true"></span>
+                            <span class="step-text">
+                                <span class={step.labelClass}>{step.label}</span>
+                                <template lwc:if={step.note}>
+                                    <span class="step-note">{step.note}</span>
+                                </template>
+                            </span>
+                        </li>
+                    </template>
+                </ul>
+            </section>
+
+            <!-- Only while the visit is still to happen -->
+            <template lwc:if={detail.canChange}>
+                <div class="actions">
+                    <button class="btn btn_ghost" type="button" onclick={handleAskCancel}>{labels.CANCEL_VISIT}</button>
+                    <button class="btn btn_solid" type="button" onclick={handleAskReschedule}>{labels.RESCHEDULE_VISIT}</button>
+                </div>
+            </template>
+        </template>
+    </div>
+
+    <!-- The reason the partner gives, and the new date and time when the visit is being moved -->
+    <template lwc:if={mode}>
+        <div class="ask-backdrop" onclick={handleCloseAsk}></div>
+        <div class="ask" role="dialog" aria-modal="true" aria-labelledby="askTitle">
+            <div class="ask-head">
+                <h2 class="ask-title" id="askTitle">{askTitle}</h2>
+                <button class="ask-close" type="button" aria-label="Close" onclick={handleCloseAsk}>
+                    <lightning-icon icon-name="utility:close" size="x-small"></lightning-icon>
+                </button>
+            </div>
+
+            <p class="ask-lead">{askLead}</p>
+
+            <template lwc:if={isReschedule}>
+                <div class="ask-grid">
+                    <div class="ask-field">
+                        <label for="newDate">{labels.NEW_DATE} <abbr class="required-star" title="required">*</abbr></label>
+                        <input id="newDate" class="ask-control" type="date" min={today}
+                               value={newDate} onchange={handleNewDate} />
+                    </div>
+                    <div class="ask-field">
+                        <label for="newTime">{labels.NEW_TIME} <abbr class="required-star" title="required">*</abbr></label>
+                        <input id="newTime" class="ask-control" type="time"
+                               value={newTime} onchange={handleNewTime} />
+                    </div>
+                </div>
+            </template>
+
+            <div class="ask-field">
+                <label for="askReason">{reasonLabel} <abbr class="required-star" title="required">*</abbr></label>
+                <textarea id="askReason" class="ask-control ask-textarea" rows="4" maxlength="1000"
+                          placeholder={reasonPlaceholder} value={reason} onchange={handleReason}
+                          oninput={handleReason}></textarea>
+            </div>
+
+            <template lwc:if={askError}>
+                <div class="banner banner_error" role="alert">
+                    <lightning-icon icon-name="utility:error" size="x-small" class="banner-icon"></lightning-icon>
+                    <span class="banner-text">{askError}</span>
+                </div>
+            </template>
+
+            <div class="ask-foot">
+                <button class="btn btn_ghost" type="button" onclick={handleCloseAsk} disabled={saving}>
+                    {labels.CLOSE}
+                </button>
+                <button class="btn btn_solid" type="button" onclick={handleConfirm} disabled={saving}>
+                    <template lwc:if={saving}>
+                        <span class="spinner spinner_sm" aria-hidden="true"></span>
+                    </template>
+                    {confirmLabel}
+                </button>
+            </div>
+        </div>
+    </template>
+</template>

@@ -1,0 +1,210 @@
+<template>
+    <div class="visit-modal">
+        <!-- ================= HEADER WITH LOGO ================= -->
+        <div class="modal-header">
+            <div class="logo-container">
+                <img src={logoWhite} alt="John Keells Logo" class="logo" />
+            </div>
+            <div class="header-title">{pageTitle}</div>
+            <div class="header-step">{stepLabel}</div>
+        </div>
+
+        <!-- ================= STEP BAR ================= -->
+        <ul class="wiz-bar">
+            <template for:each={steps} for:item="s">
+                <li key={s.key} class={s.class}>
+                    <span class="wiz-num">{s.number}</span>
+                    <span class="wiz-label">{s.label}</span>
+                </li>
+            </template>
+        </ul>
+
+        <!-- ================= BODY / FORM ================= -->
+        <div class="modal-body">
+            <template if:true={isLoading}>
+                <lightning-spinner alternative-text="Loading Details..." size="medium"></lightning-spinner>
+            </template>
+
+            <div class="form-container">
+
+                <!-- ========== STEP 1: DOCUMENTS ========== -->
+                <template if:true={isStepDocuments}>
+                    <h2 class="section-title">1. Upload the required documents</h2>
+
+                    <div class="decl-box">
+                        <p class="decl-intro">{declarationsIntro}</p>
+                        <div class="slds-grid slds-gutters slds-wrap">
+                            <template for:each={declarationRows} for:item="d">
+                                <div key={d.field} class="slds-col slds-size_1-of-3">
+                                    <lightning-input type="checkbox" label={d.label} checked={d.checked}
+                                        data-field={d.field} field-level-help={d.help}
+                                        disabled={isSavingDeclaration} onchange={handleDeclarationChange}>
+                                    </lightning-input>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+
+                    <div class={documentsSummaryClass}>{documentsSummary}</div>
+
+                    <template if:true={hasDocuments}>
+                        <ul class="doc-list">
+                            <template for:each={documentRows} for:item="doc">
+                                <li key={doc.key} class={doc.rowClass}>
+                                    <lightning-icon icon-name={doc.icon} size="x-small"
+                                        variant={doc.variant}></lightning-icon>
+                                    <span class="doc-name">{doc.name}</span>
+                                    <span class="doc-req">{doc.required}</span>
+                                </li>
+                            </template>
+                        </ul>
+                    </template>
+
+                    <div class="slds-m-top_small slds-m-bottom_small">
+                        <lightning-button
+                            label="Re-check documents"
+                            icon-name="utility:refresh"
+                            onclick={handleRefreshDocuments}
+                            disabled={isCheckingDocuments}>
+                        </lightning-button>
+                    </div>
+
+                    <template if:true={showUploader}>
+                    <template if:true={resolvedCaseId}>
+                        <c-share-point-document-manager
+                            record-id={resolvedCaseId}
+                            object-api-name="Case"
+                            card-title="Case Documents">
+                        </c-share-point-document-manager>
+                    </template>
+                    </template>
+                </template>
+
+                <!-- ========== STEP 2: NEW BUYER DETAILS ========== -->
+                <template if:true={isStepBuyer}>
+                    <h2 class="section-title">1. New Buyer Personal Details</h2>
+                    <div class="slds-grid slds-gutters slds-wrap slds-m-bottom_small">
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-input label="New Buyer Full Name" value={buyerName} onchange={handleNameChange} required></lightning-input>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-input type="email" label="New Buyer Email" value={buyerEmail} onchange={handleEmailChange} required></lightning-input>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-input type="tel" label="New Buyer Phone" value={buyerPhone} onchange={handlePhoneChange} required></lightning-input>
+                        </div>
+                        <template if:false={isCompany}>
+                            <div class="slds-col slds-size_1-of-2">
+                                <lightning-input label="National Identity Card (NIC)" value={nic} onchange={handleNicChange}></lightning-input>
+                            </div>
+                        </template>
+
+                        <!-- Residential (or, for a company, Registered) Address: the compound New Buyer Address field, one input per component -->
+                        <div class="slds-col slds-size_1-of-1">
+                            <h3 class="sub-title">{addressHeading}</h3>
+                        </div>
+                        <div class="slds-col slds-size_1-of-1">
+                            <lightning-textarea label="Street" value={street} onchange={handleStreetChange}></lightning-textarea>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-input label="City" value={city} onchange={handleCityChange}></lightning-input>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-combobox
+                                label="Country"
+                                value={countryCode}
+                                options={countryOptions}
+                                placeholder="Select Country"
+                                onchange={handleCountryChange}>
+                            </lightning-combobox>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-combobox
+                                label="State / District"
+                                value={stateCode}
+                                options={stateOptions}
+                                placeholder={statePlaceholder}
+                                disabled={isStateDisabled}
+                                onchange={handleStateChange}>
+                            </lightning-combobox>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-input label="Postal Code" value={postalCode} onchange={handlePostalCodeChange}></lightning-input>
+                        </div>
+                    </div>
+
+                    <h2 class="section-title slds-m-top_medium">2. Financial Settlement</h2>
+                    <div class="slds-grid slds-gutters slds-wrap">
+                        <div class="slds-col slds-size_1-of-1">
+                            <lightning-combobox 
+                                data-id="settlement"
+                                label="Amount Settlement Type" 
+                                value={settlementType} 
+                                options={settlementOptions} 
+                                placeholder="Select Settlement Type" 
+                                onchange={handleSettlementChange}
+                                field-level-help="Before DOA collects the receipt on the next step. On Date DOA settles on the day of the deed, so there is no receipt to record yet."
+                                required>
+                            </lightning-combobox>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-input type="number" formatter="currency" step="0.01" label="Pending Amount" value={pendingAmount} onchange={handlePendingAmountChange}></lightning-input>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-input type="number" formatter="currency" step="0.01" label="Interest Amount" value={interestAmount} onchange={handleInterestAmountChange}></lightning-input>
+                        </div>
+                    </div>
+                </template>
+
+                <!-- ========== STEP 3: RECEIPT DETAILS (Before DOA only) ========== -->
+                <template if:true={isStepReceipt}>
+                    <h2 class="section-title">1. Receipt Details</h2>
+                    <div class="receipt-note">
+                        This case settles <strong>before</strong> the deed, so the receipt is recorded now
+                        and tagged to the booking. Finance verifies it on the Confirm Payment task.
+                    </div>
+                    <div class="slds-grid slds-gutters slds-wrap">
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-input type="date" label="Receipt Date" value={receiptDate} onchange={handleReceiptDateChange} required></lightning-input>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-input type="number" formatter="currency" step="0.01" label="Amount" value={receiptAmount} onchange={handleReceiptAmountChange} min="0.01" required></lightning-input>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-combobox label="Mode of Payment" value={modeOfPayment} options={modeOptions}
+                                placeholder="Select Mode of Payment" onchange={handleModeChange} required></lightning-combobox>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-input label="Reference / Cheque Number" value={referenceNumber} onchange={handleReferenceChange} max-length="100" required></lightning-input>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-input label="Bank" value={bank} onchange={handleBankChange} max-length="100" required></lightning-input>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-combobox label="Receipt Type" value={receiptType} options={receiptTypeOptions}
+                                placeholder="Select Receipt Type" onchange={handleReceiptTypeChange} required></lightning-combobox>
+                        </div>
+                        <div class="slds-col slds-size_1-of-1">
+                            <lightning-textarea label="Remarks" value={remarks} onchange={handleRemarksChange} max-length="1000"></lightning-textarea>
+                        </div>
+                    </div>
+                </template>
+
+            </div>
+        </div>
+
+        <!-- ================= FOOTER ================= -->
+        <div class="modal-footer">
+            <div class="footer-copyright">
+                🔒 John Keells Properties™ • All Rights Reserved
+            </div>
+            <div class="footer-actions">
+                <button class="footer-btn cancel-btn" onclick={handleCancel}>Cancel</button>
+                <template if:true={showBack}>
+                    <button class="footer-btn cancel-btn" onclick={handleBack}>Back</button>
+                </template>
+                <button class="footer-btn primary-btn" onclick={handleNext} disabled={isNextDisabled}>{nextLabel}</button>
+            </div>
+        </div>
+    </div>
+</template>

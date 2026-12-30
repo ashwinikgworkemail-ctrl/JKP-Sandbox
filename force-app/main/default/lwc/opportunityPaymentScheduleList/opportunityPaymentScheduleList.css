@@ -1,0 +1,184 @@
+:host {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+/* Header actions */
+.header-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 15px;
+    width: 100%;
+}
+
+.schedule-count {
+    font-weight: 600;
+    font-size: 14px;
+    color: #444;
+}
+
+/* Responsive table */
+.table-container {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 4px;
+}
+
+.slds-table {
+    width: 100%;
+    min-width: 1100px;
+    border-collapse: collapse;
+}
+
+.slds-table th,
+.slds-table td {
+    padding: 12px 10px;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.slds-table th {
+    font-weight: 600;
+}
+
+/* Empty state */
+.empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 35px 15px;
+    color: #706e6b;
+    gap: 12px;
+    text-align: center;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* Large desktop */
+@media screen and (min-width: 1200px) {
+    .slds-table {
+        min-width: 1100px;
+    }
+
+    .slds-table th,
+    .slds-table td {
+        padding: 14px 12px;
+    }
+}
+
+/* Tablet */
+@media screen and (max-width: 1024px) {
+    .header-actions {
+        gap: 10px;
+    }
+
+    .slds-table {
+        min-width: 1000px;
+    }
+
+    .slds-table th,
+    .slds-table td {
+        padding: 10px 8px;
+        font-size: 13px;
+    }
+}
+
+/* Mobile */
+@media screen and (max-width: 768px) {
+    .header-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .schedule-count {
+        font-size: 13px;
+    }
+
+    .table-container {
+        margin: 0;
+        overflow-x: auto;
+    }
+
+    .slds-table {
+        min-width: 950px;
+    }
+
+    .slds-table th,
+    .slds-table td {
+        padding: 9px 8px;
+        font-size: 12px;
+    }
+
+    .empty-state {
+        padding: 25px 10px;
+    }
+}
+
+/* Small mobile */
+@media screen and (max-width: 480px) {
+    .slds-table {
+        min-width: 900px;
+    }
+
+    .slds-table th,
+    .slds-table td {
+        padding: 8px 6px;
+        font-size: 11px;
+    }
+
+    .empty-state {
+        font-size: 13px;
+    }
+}
+
+/* Increase Action column and button width on laptop/desktop */
+@media screen and (min-width: 1025px) {
+
+    .slds-table {
+        min-width: 1350px;
+        table-layout: auto;
+    }
+
+    .slds-table th:last-child,
+    .slds-table td:last-child {
+        width: 240px;
+        min-width: 240px;
+        max-width: 240px;
+        text-align: center;
+        white-space: nowrap;
+        padding-left: 12px;
+        padding-right: 12px;
+    }
+
+    .slds-table td:last-child lightning-button {
+        display: inline-block;
+        width: 220px;
+        max-width: 220px;
+        white-space: nowrap;
+    }
+}
+
+/* Larger desktop */
+@media screen and (min-width: 1600px) {
+
+    .slds-table th:last-child,
+    .slds-table td:last-child {
+        width: 250px;
+        min-width: 250px;
+        max-width: 250px;
+    }
+
+    .slds-table td:last-child lightning-button {
+        width: 230px;
+        max-width: 230px;
+    }
+}

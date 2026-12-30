@@ -1,0 +1,72 @@
+<template>
+    <lightning-quick-action-panel header="Start External QC">
+        <div class="eq-body">
+            <template lwc:if={isLoading}>
+                <div class="eq-loading">
+                    <lightning-spinner alternative-text="Checking Internal QC" size="small"></lightning-spinner>
+                </div>
+            </template>
+
+            <template lwc:if={errorMessage}>
+                <div class="eq-error" role="alert">
+                    <lightning-icon icon-name="utility:error" size="small" variant="inverse" class="eq-error-icon"></lightning-icon>
+                    <div>
+                        <p class="eq-error-title">{errorMessage}</p>
+                        <template lwc:if={errorDetail}>
+                            <p class="eq-error-detail">{errorDetail}</p>
+                        </template>
+                    </div>
+                </div>
+            </template>
+
+            <template lwc:if={showFacts}>
+                <dl class="eq-facts">
+                    <div class="eq-fact">
+                        <dt>Unit</dt>
+                        <dd>{info.unitName}</dd>
+                    </div>
+                    <template lwc:if={info.qcRequestName}>
+                        <div class="eq-fact">
+                            <dt>QC Request</dt>
+                            <dd>{info.qcRequestName} <span class="eq-done">Internal QC Completed</span></dd>
+                        </div>
+                    </template>
+                    <template lwc:if={info.csMemberName}>
+                        <div class="eq-fact">
+                            <dt>CS Member</dt>
+                            <dd>{info.csMemberName}</dd>
+                        </div>
+                    </template>
+                </dl>
+            </template>
+
+            <template lwc:if={canStart}>
+                <dl class="eq-facts">
+                    <div class="eq-fact">
+                        <dt>DLP Start Date</dt>
+                        <dd><lightning-formatted-date-time value={info.dlpStartDate} year="numeric" month="short" day="2-digit" time-zone="UTC"></lightning-formatted-date-time></dd>
+                    </div>
+                    <div class="eq-fact">
+                        <dt>DLP End Date</dt>
+                        <dd><lightning-formatted-date-time value={info.dlpEndDate} year="numeric" month="short" day="2-digit" time-zone="UTC"></lightning-formatted-date-time></dd>
+                    </div>
+                </dl>
+                <p class="eq-note">
+                    This tags the booking to {info.qcRequestName}, copies the unit's DLP dates onto it,
+                    moves it to External QC and gives the VPL &amp; Ext QC task to {info.csMemberName}.
+                </p>
+            </template>
+        </div>
+
+        <div slot="footer">
+            <template lwc:if={canStart}>
+                <lightning-button label="Cancel" onclick={handleClose} disabled={isSaving}></lightning-button>
+                <lightning-button label="Start External QC" variant="brand" class="slds-m-left_x-small"
+                    onclick={handleStart} disabled={startDisabled}></lightning-button>
+            </template>
+            <template lwc:else>
+                <lightning-button label="Close" onclick={handleClose}></lightning-button>
+            </template>
+        </div>
+    </lightning-quick-action-panel>
+</template>

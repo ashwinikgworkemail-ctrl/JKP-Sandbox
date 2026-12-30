@@ -1,0 +1,329 @@
+<template>
+    <div class="bf-root">
+        <c-jkp-action-shell class="bf-container" heading="Booking Form" subtitle="Applicants and their KYC documents (SW 16)" busy={isLoading}>
+            <div class="bf-body">
+                <template lwc:if={loadError}>
+                    <div class="error-banner" role="alert"><lightning-icon icon-name="utility:error" size="x-small"></lightning-icon><span>{loadError}</span></div>
+                </template>
+                <template lwc:if={noRecord}>
+                    <div class="error-banner" role="alert">
+                        The Opportunity could not be determined. Open this form from an Opportunity or one of its tasks.
+                    </div>
+                </template>
+
+                <template lwc:if={isReady}>
+                    <div class="bf-date-row">
+                        <span class="bf-strong">Application Date:</span>
+                        <input type="date" class="bf-in bf-in_date" aria-label="Application Date"
+                            value={applicationDate} onchange={handleDateChange} />
+                        <template lwc:if={dateError}>
+                            <span class="bf-err" role="alert">{dateError}</span>
+                        </template>
+                    </div>
+
+                    <div class="bf-banner">UNIT DETAILS</div>
+                    <div class="bf-unit">
+                        <div class="bf-line">
+                            <span class="bf-lbl">Project Name</span><span class="bf-colon">:</span>
+                            <div class="bf-static">{unit.projectName}</div>
+                        </div>
+                        <div class="bf-line">
+                            <span class="bf-lbl">Unit Number and Type</span><span class="bf-colon">:</span>
+                            <div class="bf-static">{unit.unitNumberType}</div>
+                        </div>
+                        <div class="bf-line">
+                            <span class="bf-lbl">Super Built-up Area (in Sft)</span><span class="bf-colon">:</span>
+                            <div class="bf-static">{unit.area}</div>
+                        </div>
+                    </div>
+
+                    <template lwc:if={noPrimaryNotice}>
+                        <div class="info-banner" role="status">
+                            No applicant is linked to this Opportunity yet. Fill in the details for Applicant 1 below.
+                            The Account and Contact are created when you submit.
+                        </div>
+                    </template>
+
+                    <template for:each={applicantViews} for:item="a">
+                        <section key={a.key} class="bf-acc">
+                            <div class="bf-acc-header">
+                                <button type="button" class="bf-acc-toggle" data-key={a.key}
+                                    aria-expanded={a.ariaExpanded} aria-controls={a.panelId}
+                                    onclick={handleToggle}>
+                                    <span class={a.caretClass} aria-hidden="true"></span>
+                                    <span class="bf-acc-title">{a.title}</span>
+                                    <template lwc:if={a.badge}><span class="bf-badge">{a.badge}</span></template>
+                                    <template lwc:if={a.dirty}><span class="bf-badge bf-badge_pending">Unsaved</span></template>
+                                </button>
+                                <template lwc:if={a.canDelete}>
+                                    <lightning-button-icon class="bf-acc-delete" icon-name="utility:delete"
+                                        variant="bare-inverse" alternative-text={a.deleteLabel} title={a.deleteLabel}
+                                        data-key={a.key} onclick={handleDeleteClick}></lightning-button-icon>
+                                </template>
+                            </div>
+
+                            <template lwc:if={a.isOpen}>
+                                <div class="bf-acc-panel" id={a.panelId} role="region">
+                                    <template lwc:if={a.generalError}>
+                                        <div class="error-banner" role="alert">{a.generalError}</div>
+                                    </template>
+                                    <template lwc:if={a.warning}>
+                                        <div class="info-banner" role="status">{a.warning}</div>
+                                    </template>
+
+                                    <div class={topClass}>
+                                        <div class="bf-fields">
+                                            <div class="bf-line">
+                                                <span class="bf-lbl">Full Name<span class="bf-req">*</span></span><span class="bf-colon">:</span>
+                                                <div class="bf-name">
+                                                    <select class="bf-in" aria-label="Salutation" data-key={a.key}
+                                                        data-field="salutation" onchange={handleFieldChange}>
+                                                        <template for:each={a.salutationOpts} for:item="o">
+                                                            <option key={o.value} value={o.value} selected={o.selected}>{o.label}</option>
+                                                        </template>
+                                                    </select>
+                                                    <input type="text" class="bf-in" placeholder="First Name" aria-label="First Name"
+                                                        maxlength="40" value={a.firstName} data-key={a.key}
+                                                        data-field="firstName" oninput={handleFieldChange} />
+                                                    <input type="text" class="bf-in" placeholder="Last Name" aria-label="Last Name"
+                                                        maxlength="80" value={a.lastName} data-key={a.key}
+                                                        data-field="lastName" oninput={handleFieldChange} />
+                                                </div>
+                                            </div>
+                                            <template lwc:if={a.errors.firstName}>
+                                                <p class="bf-err bf-err_indent">{a.errors.firstName}</p>
+                                            </template>
+                                            <template lwc:if={a.errors.lastName}>
+                                                <p class="bf-err bf-err_indent">{a.errors.lastName}</p>
+                                            </template>
+
+                                            <template lwc:if={isSpaStage}>
+                                                <div class="bf-line">
+                                                    <span class="bf-lbl">Gender</span><span class="bf-colon">:</span>
+                                                    <div class="bf-radios" role="radiogroup" aria-label="Gender">
+                                                        <template for:each={a.genderRadio.items} for:item="o">
+                                                            <label key={o.value} class="bf-radio">
+                                                                <input type="radio" name={a.genderRadio.name} value={o.value}
+                                                                    checked={o.checked} data-key={a.key} data-field="gender"
+                                                                    onchange={handleFieldChange} />
+                                                                <span>{o.label}</span>
+                                                            </label>
+                                                        </template>
+                                                    </div>
+                                                </div>
+
+                                                <div class="bf-line">
+                                                    <span class="bf-lbl">Date of Birth</span><span class="bf-colon">:</span>
+                                                    <div class="bf-short">
+                                                        <input type="date" class="bf-in" aria-label="Date of Birth" value={a.dateOfBirth}
+                                                            data-key={a.key} data-field="dateOfBirth" onchange={handleFieldChange} />
+                                                    </div>
+                                                </div>
+                                                <template lwc:if={a.errors.dateOfBirth}>
+                                                    <p class="bf-err bf-err_indent">{a.errors.dateOfBirth}</p>
+                                                </template>
+
+                                                <div class="bf-line bf-line_2">
+                                                    <span class="bf-lbl">TIN</span><span class="bf-colon">:</span>
+                                                    <input type="text" class="bf-in" aria-label="TIN" value={a.tin}
+                                                        data-key={a.key} data-field="tin" oninput={handleFieldChange} />
+                                                </div>
+                                                <div class="bf-line">
+                                                    <span class="bf-lbl">Passport No</span><span class="bf-colon">:</span>
+                                                    <input type="text" class="bf-in" aria-label="Passport No" value={a.passport}
+                                                        data-key={a.key} data-field="passport" oninput={handleFieldChange} />
+                                                </div>
+                                                <div class="bf-line">
+                                                    <span class="bf-lbl">Nationality</span><span class="bf-colon">:</span>
+                                                    <input type="text" class="bf-in" aria-label="Nationality" value={a.nationality}
+                                                        data-key={a.key} data-field="nationality" maxlength="80" oninput={handleFieldChange} />
+                                                </div>
+                                            </template>
+                                            <div class="bf-line bf-line_contact">
+                                                <span class="bf-lbl">Phone No</span><span class="bf-colon">:</span>
+                                                <input type="tel" class="bf-in" aria-label="Phone No" value={a.contactPhone}
+                                                    data-key={a.key} data-field="contactPhone" oninput={handleFieldChange} />
+                                            </div>
+                                            <template lwc:if={a.errors.contactPhone}>
+                                                <p class="bf-err bf-err_indent">{a.errors.contactPhone}</p>
+                                            </template>
+                                            <div class="bf-line bf-line_contact">
+                                                <span class="bf-lbl">Email</span><span class="bf-colon">:</span>
+                                                <input type="email" class="bf-in" aria-label="Email" value={a.contactEmail}
+                                                    data-key={a.key} data-field="contactEmail" oninput={handleFieldChange} />
+                                            </div>
+                                            <template lwc:if={a.errors.contactEmail}>
+                                                <p class="bf-err bf-err_indent">{a.errors.contactEmail}</p>
+                                            </template>
+                                        </div>
+
+                                        <template lwc:if={isSpaStage}>
+                                            <div class="bf-photo">
+                                                <div class="bf-photo-box">
+                                                    <template lwc:if={a.photoPreview}>
+                                                        <img src={a.photoPreview} alt="Applicant photo preview" class="bf-photo-img" />
+                                                    </template>
+                                                    <template lwc:else>
+                                                        <span class="bf-muted">No photo</span>
+                                                    </template>
+                                                </div>
+                                                <p class="bf-photo-hint">File size should be between <strong>20Kb</strong>
+                                                    and <strong>200Kb</strong></p>
+                                                <label class="bf-upload">
+                                                    <span>Upload Profile</span>
+                                                    <input type="file" accept="image/*" class="bf-file" data-key={a.key}
+                                                        aria-label="Upload profile photo" onchange={handlePhotoSelected} />
+                                                </label>
+                                                <template lwc:if={a.photoPreview}>
+                                                    <button type="button" class="bf-link" data-key={a.key} onclick={handlePhotoRemove}>Remove photo</button>
+                                                </template>
+                                                <template lwc:if={a.photoError}>
+                                                    <p class="bf-err">{a.photoError}</p>
+                                                </template>
+                                                <template lwc:if={a.errors.photo}>
+                                                    <p class="bf-err">{a.errors.photo}</p>
+                                                </template>
+                                            </div>
+                                        </template>
+                                    </div>
+
+                                    <p class="bf-addr-title">Permanent Address (For agreement purpose)</p>
+                                    <div class="bf-addr1">
+                                        <span class="bf-lbl3">Street</span>
+                                        <input type="text" class="bf-in" aria-label="Permanent street" value={a.street}
+                                            data-key={a.key} data-field="street" oninput={handleFieldChange} />
+                                        <span class="bf-lbl3">City</span>
+                                        <input type="text" class="bf-in" aria-label="Permanent city" value={a.city}
+                                            data-key={a.key} data-field="city" oninput={handleFieldChange} />
+                                    </div>
+                                    <div class="bf-addr2">
+                                        <span class="bf-lbl3">Country</span>
+                                        <template lwc:if={usesAddressCodes}>
+                                            <select class="bf-in" aria-label="Permanent country" data-key={a.key}
+                                                data-field="country" onchange={handleFieldChange}>
+                                                <template for:each={a.countryOpts} for:item="o">
+                                                    <option key={o.value} value={o.value} selected={o.selected}>{o.label}</option>
+                                                </template>
+                                            </select>
+                                            <span class="bf-lbl3">State</span>
+                                            <select class="bf-in" aria-label="Permanent state" disabled={a.stateDisabled}
+                                                data-key={a.key} data-field="stateProvince" onchange={handleFieldChange}>
+                                                <template for:each={a.stateOpts} for:item="o">
+                                                    <option key={o.value} value={o.value} selected={o.selected}>{o.label}</option>
+                                                </template>
+                                            </select>
+                                        </template>
+                                        <template lwc:else>
+                                            <input type="text" class="bf-in" aria-label="Permanent country" value={a.country}
+                                                data-key={a.key} data-field="country" oninput={handleFieldChange} />
+                                            <span class="bf-lbl3">State</span>
+                                            <input type="text" class="bf-in" aria-label="Permanent state" value={a.stateProvince}
+                                                data-key={a.key} data-field="stateProvince" oninput={handleFieldChange} />
+                                        </template>
+                                        <span class="bf-lbl3">Pin Code</span>
+                                        <input type="text" class="bf-in" aria-label="Permanent pin code" value={a.postalCode}
+                                            data-key={a.key} data-field="postalCode" oninput={handleFieldChange} />
+                                    </div>
+
+                                    <div class="bf-addr-head">
+                                        <p class="bf-addr-title">Address for Communication</p>
+                                        <label class="bf-check">
+                                            <input type="checkbox" checked={a.sameAddress} data-key={a.key}
+                                                onchange={handleSameAddress} />
+                                            <span>Same as Permanent Address?</span>
+                                        </label>
+                                    </div>
+                                    <div class="bf-addr1">
+                                        <span class="bf-lbl3">Street</span>
+                                        <input type="text" class="bf-in" aria-label="Communication street" value={a.cStreet}
+                                            disabled={a.sameAddress} data-key={a.key} data-field="cStreet" oninput={handleFieldChange} />
+                                        <span class="bf-lbl3">City</span>
+                                        <input type="text" class="bf-in" aria-label="Communication city" value={a.cCity}
+                                            disabled={a.sameAddress} data-key={a.key} data-field="cCity" oninput={handleFieldChange} />
+                                    </div>
+                                    <div class="bf-addr2">
+                                        <span class="bf-lbl3">Country</span>
+                                        <template lwc:if={usesAddressCodes}>
+                                            <select class="bf-in" aria-label="Communication country" disabled={a.sameAddress}
+                                                data-key={a.key} data-field="cCountry" onchange={handleFieldChange}>
+                                                <template for:each={a.cCountryOpts} for:item="o">
+                                                    <option key={o.value} value={o.value} selected={o.selected}>{o.label}</option>
+                                                </template>
+                                            </select>
+                                            <span class="bf-lbl3">State</span>
+                                            <select class="bf-in" aria-label="Communication state" disabled={a.cStateDisabled}
+                                                data-key={a.key} data-field="cState" onchange={handleFieldChange}>
+                                                <template for:each={a.cStateOpts} for:item="o">
+                                                    <option key={o.value} value={o.value} selected={o.selected}>{o.label}</option>
+                                                </template>
+                                            </select>
+                                        </template>
+                                        <template lwc:else>
+                                            <input type="text" class="bf-in" aria-label="Communication country" value={a.cCountry}
+                                                disabled={a.sameAddress} data-key={a.key} data-field="cCountry" oninput={handleFieldChange} />
+                                            <span class="bf-lbl3">State</span>
+                                            <input type="text" class="bf-in" aria-label="Communication state" value={a.cState}
+                                                disabled={a.sameAddress} data-key={a.key} data-field="cState" oninput={handleFieldChange} />
+                                        </template>
+                                        <span class="bf-lbl3">Pin Code</span>
+                                        <input type="text" class="bf-in" aria-label="Communication pin code" value={a.cPostalCode}
+                                            disabled={a.sameAddress} data-key={a.key} data-field="cPostalCode" oninput={handleFieldChange} />
+                                    </div>
+
+
+                                    <template lwc:if={showDocuments}>
+                                        <div class="bf-doc-banner">{a.docTitle}</div>
+                                        <!-- SW 18/19: the applicant's SPA list, drawn like the Document List on the Opportunity -->
+                                        <c-spa-document-checklist
+                                            data-key={a.key}
+                                            heading={a.docHeading}
+                                            items={a.documents}
+                                            disabled={a.docsDisabled}
+                                            disabled-reason={a.docsDisabledReason}
+                                            problem={a.documentsProblem}
+                                            uploading-name={a.uploadingName}
+                                            upload-progress={a.uploadProgress}
+                                            max-size-label={a.docMaxLabel}
+                                            upload-error={a.docError}
+                                            onupload={handleDocUpload}>
+                                        </c-spa-document-checklist>
+                                    </template>
+                                </div>
+                            </template>
+                        </section>
+                    </template>
+
+                </template>
+            </div>
+            <template lwc:if={isReady}>
+                <div slot="footer" class="bf-footer">
+                    <lightning-button label="Cancel" variant="neutral" onclick={handleCancel} disabled={isBusy}></lightning-button>
+                    <lightning-button label="Add Another Applicant" icon-name="utility:add" onclick={handleAddApplicant} disabled={isBusy}></lightning-button>
+                    <lightning-button label={submitLabel} variant="brand" icon-name="utility:check" class="btn-confirm"
+                        onclick={handleSubmit} disabled={isBusy}></lightning-button>
+                </div>
+            </template>
+        </c-jkp-action-shell>
+
+        <template lwc:if={confirm}>
+            <section role="alertdialog" class="slds-modal slds-fade-in-open" aria-modal="true"
+                aria-labelledby="bf-confirm-title" aria-describedby="bf-confirm-msg" onkeydown={handleModalKey}>
+                <div class="slds-modal__container bf-modal">
+                    <div class="slds-modal__header bf-modal-header">
+                        <h2 id="bf-confirm-title" class="slds-modal__title">{confirmTitle}</h2>
+                    </div>
+                    <div class="slds-modal__content slds-p-around_medium" id="bf-confirm-msg">
+                        <p>{confirmMessage}</p>
+                    </div>
+                    <div class="slds-modal__footer">
+                        <lightning-button label="Keep Editing" onclick={handleConfirmCancel}
+                            class="slds-m-right_x-small"></lightning-button>
+                        <lightning-button label={confirmButtonLabel} variant="brand" class="btn-confirm"
+                            onclick={handleConfirmOk}></lightning-button>
+                    </div>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+    </div>
+</template>

@@ -1,0 +1,102 @@
+.signatory-container {
+    position: relative;
+    width: 100%;
+    padding: 12px 16px;
+    box-sizing: border-box;
+}
+
+/* Search input container */
+lightning-input {
+    display: block;
+    width: 100%;
+}
+
+/* Search results dropdown */
+
+.search-results {
+    position: absolute;
+    top: 76px;
+    left: 16px;
+    right: 16px;
+    width: auto;
+
+    background: #ffffff;
+    border: 1px solid #d8dde6;
+    border-radius: 6px;
+
+    /* Remove scrolling */
+    max-height: none;
+    height: auto;
+    overflow: visible;
+
+    /* Display above surrounding content */
+    z-index: 99999;
+
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+}
+
+.result-item {
+    display: block;
+    padding: 12px 15px;
+    cursor: pointer;
+    background: #ffffff;
+    border-bottom: 1px solid #eeeeee;
+}
+
+.result-item:last-child {
+    border-bottom: none;
+}
+
+.result-item:hover {
+    background: #f3f6f9;
+}
+
+/* User name */
+.result-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #181818;
+}
+
+/* User title */
+.result-title {
+    font-size: 12px;
+    color: #706e6b;
+    margin-top: 4px;
+}
+
+/* Selected user card */
+.selected-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px;
+    margin-top: 12px;
+    background: #f8f9fa;
+    border: 1px solid #dddbda;
+    border-radius: 6px;
+}
+
+.selected-card strong {
+    font-size: 14px;
+    color: #181818;
+}
+
+.selected-card p {
+    font-size: 12px;
+    color: #706e6b;
+    margin-top: 3px;
+}
+
+/* Loading spinner */
+lightning-spinner {
+    position: relative;
+}
+.section-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #181818;
+}

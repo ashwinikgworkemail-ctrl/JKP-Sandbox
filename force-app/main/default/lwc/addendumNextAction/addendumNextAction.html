@@ -1,0 +1,281 @@
+<template>
+    <div class="visit-modal">
+        <!-- ================= HEADER ================= -->
+        <div class="modal-header">
+            <div class="logo-container">
+                <img src={logoWhite} alt="John Keells Logo" class="logo" />
+            </div>
+            <div class="header-title">{pageTitle}</div>
+        </div>
+
+        <!-- ================= BODY ================= -->
+        <div class="modal-body">
+            <template lwc:if={isLoading}>
+                <lightning-spinner alternative-text="Loading..." size="medium"></lightning-spinner>
+            </template>
+
+            <div class="form-container">
+
+                <!-- Which booking this is about, so nobody has to go back to the record to check -->
+                <template lwc:if={view}>
+                    <div class="context">
+                        <div class="context-item">
+                            <span class="context-label">Ticket</span>
+                            <span class="context-value">{view.caseNumber}</span>
+                        </div>
+                        <div class="context-item">
+                            <span class="context-label">Existing purchaser</span>
+                            <span class="context-value">{existingPurchaserLabel}</span>
+                        </div>
+                        <div class="context-item">
+                            <span class="context-label">Unit</span>
+                            <span class="context-value">{unitLabel}</span>
+                        </div>
+                    </div>
+                </template>
+
+                <!-- ============================================================= NOTHING OPEN -->
+                <template lwc:if={nothingToDo}>
+                    <div class="notice">{nothingToDoMessage}</div>
+                </template>
+
+                <!-- ============================================================= STEP 1: VERIFY -->
+                <template lwc:if={isVerifyStep}>
+                    <h2 class="section-title">1. Co-purchaser Details</h2>
+                    <div class="slds-grid slds-gutters slds-wrap slds-m-bottom_small">
+                        <div class="slds-col slds-size_1-of-4">
+                            <lightning-combobox data-field="salutation" label="Title" value={form.salutation}
+                                options={view.salutationOptions} placeholder="Title"
+                                onchange={handleCombo} required></lightning-combobox>
+                        </div>
+                        <div class="slds-col slds-size_3-of-8">
+                            <lightning-input data-field="firstName" label="First Name" value={form.firstName}
+                                onchange={handleText} required></lightning-input>
+                        </div>
+                        <div class="slds-col slds-size_3-of-8">
+                            <lightning-input data-field="lastName" label="Last Name" value={form.lastName}
+                                onchange={handleText} required></lightning-input>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-input data-field="phone" type="tel" label="Phone No" value={form.phone}
+                                onchange={handleText} required></lightning-input>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-input data-field="email" type="email" label="Email" value={form.email}
+                                onchange={handleText} required></lightning-input>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-input data-field="nic" label="National Identity Card (NIC)" value={form.nic}
+                                onchange={handleText} required></lightning-input>
+                        </div>
+                    </div>
+
+                    <h2 class="section-title">2. Permanent Address (for agreement purpose)</h2>
+                    <div class="slds-grid slds-gutters slds-wrap slds-m-bottom_small">
+                        <div class="slds-col slds-size_1-of-1">
+                            <lightning-textarea data-field="street" label="Street" value={form.street}
+                                onchange={handleText} required></lightning-textarea>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-input data-field="city" label="City" value={form.city}
+                                onchange={handleText} required></lightning-input>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-combobox data-field="countryCode" label="Country" value={form.countryCode}
+                                options={countryOptions} placeholder="Select Country"
+                                onchange={handleCountry} required></lightning-combobox>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-combobox data-field="stateCode" label="State / District" value={form.stateCode}
+                                options={stateOptions} placeholder={statePlaceholder}
+                                disabled={isStateDisabled} required={isStateRequired}
+                                onchange={handleCombo}></lightning-combobox>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-input data-field="postalCode" label="Pin Code" value={form.postalCode}
+                                onchange={handleText} required></lightning-input>
+                        </div>
+                    </div>
+
+                    <h2 class="section-title">3. Address for Communication</h2>
+                    <div class="slds-grid slds-gutters slds-wrap slds-m-bottom_small">
+                        <div class="slds-col slds-size_1-of-1 slds-m-bottom_x-small">
+                            <lightning-input data-field="sameAddress" type="checkbox"
+                                label="Same as Permanent Address?" checked={form.sameAddress}
+                                onchange={handleSameAddress}></lightning-input>
+                        </div>
+                        <div class="slds-col slds-size_1-of-1">
+                            <lightning-textarea data-field="cStreet" label="Street" value={communication.street}
+                                disabled={form.sameAddress} required={isCommunicationRequired}
+                                onchange={handleText}></lightning-textarea>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-input data-field="cCity" label="City" value={communication.city}
+                                disabled={form.sameAddress} required={isCommunicationRequired}
+                                onchange={handleText}></lightning-input>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-combobox data-field="cCountryCode" label="Country"
+                                value={communication.countryCode} options={countryOptions}
+                                placeholder="Select Country" disabled={form.sameAddress}
+                                required={isCommunicationRequired}
+                                onchange={handleCommunicationCountry}></lightning-combobox>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-combobox data-field="cStateCode" label="State / District"
+                                value={communication.stateCode} options={communicationStateOptions}
+                                placeholder={communicationStatePlaceholder}
+                                disabled={isCommunicationStateDisabled}
+                                required={isCommunicationStateRequired}
+                                onchange={handleCombo}></lightning-combobox>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-input data-field="cPostalCode" label="Pin Code"
+                                value={communication.postalCode} disabled={form.sameAddress}
+                                required={isCommunicationRequired}
+                                onchange={handleText}></lightning-input>
+                        </div>
+                    </div>
+
+                    <h2 class="section-title">4. Declarations</h2>
+                    <p class="hint">Ticking one of these adds the document it calls for to the checklist below.
+                        Save first, then the new folder appears.</p>
+                    <div class="slds-grid slds-gutters slds-wrap slds-m-bottom_small">
+                        <div class="slds-col slds-size_1-of-3">
+                            <lightning-input data-field="passportExpired" type="checkbox"
+                                label="Passport expired (lost affidavit)" checked={form.passportExpired}
+                                onchange={handleCheckbox}></lightning-input>
+                        </div>
+                        <div class="slds-col slds-size_1-of-3">
+                            <lightning-input data-field="dualCitizen" type="checkbox" label="Dual citizen"
+                                checked={form.dualCitizen} onchange={handleCheckbox}></lightning-input>
+                        </div>
+                        <div class="slds-col slds-size_1-of-3">
+                            <lightning-input data-field="powerOfAttorney" type="checkbox"
+                                label="Power of Attorney applies" checked={form.powerOfAttorney}
+                                onchange={handleCheckbox}></lightning-input>
+                        </div>
+                    </div>
+
+                    <h2 class="section-title">5. Documents</h2>
+                    <p class="hint">The co-purchaser's papers, not the existing purchaser's. Everything marked
+                        Required must hold a file before this task can be closed.</p>
+                    <template lwc:if={hasFolders}>
+                        <div class="folders">
+                            <template for:each={checklistFolders} for:item="folder">
+                                <div key={folder.documentId} class={folder.rowClass}>
+                                    <span class="folder-state" aria-hidden="true">
+                                        <lightning-icon icon-name={folder.icon} size="x-small"
+                                            variant={folder.iconVariant}></lightning-icon>
+                                    </span>
+                                    <span class="folder-name">
+                                        {folder.name}
+                                        <span class={folder.tagClass}>{folder.tag}</span>
+                                    </span>
+                                    <span class="folder-upload">
+                                        <lightning-input type="file" variant="label-hidden"
+                                            label={folder.name} data-doc-id={folder.documentId}
+                                            onchange={handleUpload}></lightning-input>
+                                    </span>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+                    <template lwc:else>
+                        <div class="notice">No document folders have been made for this ticket yet. They are
+                            created a moment after the ticket is raised - refresh the case and come back.</div>
+                    </template>
+                </template>
+
+                <!-- ============================================================= STEP 2: LEGAL -->
+                <template lwc:if={isConfirmStep}>
+                    <h2 class="section-title">1. What the addendum covers</h2>
+                    <div class="slds-grid slds-gutters slds-wrap slds-m-bottom_small">
+                        <div class="slds-col slds-size_1-of-2">
+                            <span class="read-label">Co-purchaser being added</span>
+                            <div class="read-value">{coPurchaserLabel}</div>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <span class="read-label">Contact</span>
+                            <div class="read-value">{contactLine}</div>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <span class="read-label">Permanent address</span>
+                            <div class="read-value">{permanentAddressLine}</div>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <span class="read-label">Compliance</span>
+                            <div class="read-value">{complianceLabel}</div>
+                        </div>
+                    </div>
+
+                    <h2 class="section-title">2. The confirmed addendum</h2>
+                    <c-case-clm-document class="clm-doc" record-id={caseId} config-key="Addendum_To_SPA"
+                        needs-lawyer heading="Generate the Addendum to the SPA"
+                        hint="Pick the lawyer and deed number, generate, and read it. Generate again after any change. The version previewed here is filed in Confirmed Addendum and emailed to the existing purchaser and the co-purchaser the moment you confirm."
+                        onready={handleClmReady} oncleared={handleClmCleared}></c-case-clm-document>
+                    <div class="slds-m-top_small">
+                        <lightning-textarea data-field="remarks" label="Remarks (optional)" value={remarks}
+                            onchange={handleRemarks}></lightning-textarea>
+                    </div>
+                </template>
+
+                <!-- ============================================================= STEP 3: SIGNING -->
+                <template lwc:if={isSigningStep}>
+                    <h2 class="section-title">1. Signing</h2>
+                    <div class="slds-grid slds-gutters slds-wrap slds-m-bottom_small">
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-input data-field="signingDate" type="date" label="Signing Date"
+                                value={form.signingDate} onchange={handleText} required></lightning-input>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-input data-field="uploadDate" type="date" label="Upload Date"
+                                value={form.uploadDate} onchange={handleText} required></lightning-input>
+                        </div>
+                    </div>
+
+                    <h2 class="section-title">2. The signed addendum</h2>
+                    <div class="folders">
+                        <template for:each={outputFolders} for:item="folder">
+                            <div key={folder.documentId} class={folder.rowClass}>
+                                <span class="folder-state" aria-hidden="true">
+                                    <lightning-icon icon-name={folder.icon} size="x-small"
+                                        variant={folder.iconVariant}></lightning-icon>
+                                </span>
+                                <span class="folder-name">{folder.name}</span>
+                                <span class="folder-upload">
+                                    <lightning-input type="file" variant="label-hidden" label={folder.name}
+                                        data-doc-id={folder.documentId} onchange={handleUpload}></lightning-input>
+                                </span>
+                            </div>
+                        </template>
+                    </div>
+                    <div class="notice slds-m-top_small">
+                        Closing this task adds {coPurchaserLabel} to the booking as a joint applicant and closes
+                        the ticket. The existing purchaser stays the primary owner.
+                    </div>
+                </template>
+
+                <template lwc:if={uploading}>
+                    <div class="uploading">Uploading {uploadingName}... {uploadPercent}%</div>
+                </template>
+            </div>
+        </div>
+
+        <!-- ================= FOOTER ================= -->
+        <div class="modal-footer">
+            <div class="footer-copyright">&#128274; John Keells Properties&trade; &bull; All Rights Reserved</div>
+            <div class="footer-actions">
+                <button class="footer-btn cancel-btn" onclick={handleCancel}>Cancel</button>
+                <template lwc:if={isVerifyStep}>
+                    <button class="footer-btn cancel-btn" onclick={handleSaveOnly} disabled={isBusy}>Save</button>
+                </template>
+                <template lwc:if={hasStep}>
+                    <button class="footer-btn primary-btn" onclick={handleComplete} disabled={isBusy}>
+                        {completeLabel}
+                    </button>
+                </template>
+            </div>
+        </div>
+    </div>
+</template>

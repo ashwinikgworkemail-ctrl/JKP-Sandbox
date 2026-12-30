@@ -1,0 +1,18 @@
+<template>
+    <lightning-quick-action-panel header="Send Notice of Termination">
+        <div class="slds-p-around_medium">
+            <template if:true={isLoading}>
+                <lightning-spinner alternative-text="Sending..." size="medium"></lightning-spinner>
+            </template>
+            <div class="slds-box slds-theme_warning slds-m-bottom_medium">
+                <p><strong>⚠️ Action Required:</strong></p>
+                <p>Customer failed 3 payment reminders. Confirming will serve the official <strong>30-Day Notice of Termination</strong> to the customer over email and begin the countdown.</p>
+            </div>
+            <p>Are you sure you want to send the 30-day Notice of Termination?</p>
+        </div>
+        <div slot="footer">
+            <lightning-button variant="neutral" label="Cancel" onclick={handleCancel} class="slds-m-right_x-small"></lightning-button>
+            <lightning-button variant="brand" label="Confirm & Send Notice" onclick={handleSend} disabled={isLoading}></lightning-button>
+        </div>
+    </lightning-quick-action-panel>
+</template>

@@ -1,0 +1,40 @@
+<template>
+    <template lwc:if={hasDiscount}>
+        <article class="slds-card slds-p-around_small">
+            <div class="slds-grid slds-grid_vertical-align-center slds-wrap">
+                <div class="slds-col">
+                    <p class="slds-text-title_caps">Discount ({decision.discountType})</p>
+                    <p class="slds-text-heading_small">{amountText} <span class={statusClass}>{decision.status}</span></p>
+                    <p class="slds-text-color_weak slds-text-body_small">{levelText}</p>
+                </div>
+            </div>
+            <template lwc:if={decision.canDecide}>
+                <div class="slds-m-top_small">
+                    <lightning-textarea label="Comments" value={comments} onchange={handleComments}></lightning-textarea>
+                    <template lwc:if={showCounter}>
+                        <lightning-input type="number" step="0.01" min="0" required label={counterLabel}
+                            value={counterAmount} onchange={handleCounter}></lightning-input>
+                    </template>
+                    <div class="slds-m-top_small">
+                        <lightning-button variant="brand" label="Approve" onclick={handleApprove} disabled={busy}
+                            class="slds-m-right_x-small"></lightning-button>
+                        <template lwc:if={showCounter}>
+                            <lightning-button variant="destructive" label="Reject with Approved Amount" onclick={handleReject}
+                                disabled={busy}></lightning-button>
+                        </template>
+                        <template lwc:else>
+                            <template lwc:if={decision.counterRequiredOnReject}>
+                                <lightning-button variant="destructive-text" label="Reject" onclick={openCounter}
+                                    disabled={busy}></lightning-button>
+                            </template>
+                            <template lwc:else>
+                                <lightning-button variant="destructive" label="Reject" onclick={handleReject}
+                                    disabled={busy}></lightning-button>
+                            </template>
+                        </template>
+                    </div>
+                </div>
+            </template>
+        </article>
+    </template>
+</template>

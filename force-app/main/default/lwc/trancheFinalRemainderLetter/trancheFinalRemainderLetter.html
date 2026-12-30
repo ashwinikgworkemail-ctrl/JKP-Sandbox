@@ -1,0 +1,23 @@
+<template>
+    <div class="preview-wrapper">
+        <template if:true={isLoading}>
+            <div class="loading-container">
+                <lightning-spinner alternative-text="Generating document" size="medium"></lightning-spinner>
+                <p class="loading-text">{loadingMessage}</p>
+            </div>
+        </template>
+
+        <template if:true={pdfUrl}>
+            <iframe class="pdf-frame" src={pdfUrl} title="Document PDF Preview"></iframe>
+        </template>
+
+        <template if:true={errorMessage}>
+            <div class="slds-text-color_error slds-p-around_medium">{errorMessage}</div>
+        </template>
+    </div>
+
+    <div class="footer slds-p-around_medium">
+        <lightning-button label="Close" variant="neutral" onclick={handleCancel}></lightning-button>
+        <lightning-button class="slds-m-left_x-small" label="Send to Customer" variant="brand" onclick={handleSendToCustomer} disabled={isSendDisabled}></lightning-button>
+     </div>
+</template>

@@ -1,0 +1,88 @@
+<template>
+    <div class="visit-modal">
+        <!-- ================= HEADER WITH LOGO ================= -->
+        <div class="modal-header">
+            <div class="logo-container">
+                <img src={logoWhite} alt="John Keells Logo" class="logo" />
+            </div>
+            <div class="header-title">{pageTitle}</div>
+        </div>
+
+        <!-- ================= BODY / FORM ================= -->
+        <div class="modal-body">
+            <template if:true={isLoading}>
+                <lightning-spinner alternative-text="Loading Details..." size="medium"></lightning-spinner>
+            </template>
+
+            <div class="form-container">
+                <!-- SECTION 1: WHAT THE APPROVAL WILL CARRY -->
+                <h2 class="section-title">1. Financial Position</h2>
+                <div class="slds-grid slds-gutters slds-wrap slds-m-bottom_small">
+                    <div class="slds-col slds-size_1-of-3">
+                        <span class="read-label">Pending Amount</span>
+                        <div class="read-value">{pendingDisplay}</div>
+                    </div>
+                    <div class="slds-col slds-size_1-of-3">
+                        <span class="read-label">Interest Amount</span>
+                        <div class="read-value">{interestDisplay}</div>
+                    </div>
+                    <div class="slds-col slds-size_1-of-3">
+                        <span class="read-label">Settlement Type</span>
+                        <div class="read-value">{settlementDisplay}</div>
+                    </div>
+                </div>
+
+                <!-- SECTION 2: THE RECEIPT THE TASK CLOSES AGAINST -->
+                <h2 class="section-title slds-m-top_medium">2. Payment Evidence</h2>
+                <div class="slds-grid slds-gutters slds-wrap">
+                    <template if:false={hasOpportunity}>
+                        <div class="slds-col slds-size_1-of-1">
+                            <div class="notice">
+                                This case is not linked to an Opportunity, so no receipts can be offered.
+                                Link the Opportunity on the case first.
+                            </div>
+                        </div>
+                    </template>
+                    <template if:true={hasOpportunity}>
+                        <template if:true={hasNoReceipts}>
+                            <div class="slds-col slds-size_1-of-1">
+                                <div class="notice">
+                                    No receipts have come through from SAP for this Opportunity yet.
+                                    The payment has to be receipted before it can be confirmed here.
+                                </div>
+                            </div>
+                        </template>
+                        <template if:false={hasNoReceipts}>
+                            <div class="slds-col slds-size_1-of-1">
+                                <lightning-combobox
+                                    data-id="receipt"
+                                    label="Receipt"
+                                    value={receiptId}
+                                    options={receiptOptions}
+                                    placeholder="Select the receipt this payment came in on"
+                                    field-level-help="Receipts SAP has synced against this case's Opportunity."
+                                    onchange={handleReceiptChange}
+                                    required>
+                                </lightning-combobox>
+                            </div>
+                        </template>
+                    </template>
+                    <div class="slds-col slds-size_1-of-1">
+                        <lightning-textarea label="Remarks" value={remarks} onchange={handleRemarksChange}></lightning-textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= FOOTER ================= -->
+        <div class="modal-footer">
+            <div class="footer-copyright">
+                🔒 John Keells Properties™ • All Rights Reserved
+            </div>
+            <div class="footer-actions">
+                <button class="footer-btn cancel-btn" onclick={handleCancel}>Cancel</button>
+                <button class="footer-btn primary-btn" onclick={handleSubmit} disabled={cannotSubmit}>Confirm Payment &amp; Complete Task</button>
+            </div>
+        </div>
+    </div>
+</template>

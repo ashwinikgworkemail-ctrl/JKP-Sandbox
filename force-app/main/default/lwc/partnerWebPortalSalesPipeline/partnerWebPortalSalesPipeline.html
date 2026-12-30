@@ -1,0 +1,89 @@
+<template>
+    <section class="pipeline" aria-label={labels.TITLE}>
+        <div class="pipeline-head">
+            <h2 class="pipeline-title">{labels.TITLE}</h2>
+
+            <div class="filters">
+                <!-- projects -->
+                <div class="filter">
+                    <button class="filter-button" type="button" aria-haspopup="listbox"
+                            aria-expanded={projectMenuOpen} onclick={handleToggleProjects}>
+                        <lightning-icon icon-name="utility:filterList" size="xx-small" class="filter-icon"></lightning-icon>
+                        <span class="filter-text">{projectName}</span>
+                        <lightning-icon icon-name="utility:chevrondown" size="xx-small" class="filter-chevron"></lightning-icon>
+                    </button>
+                    <template lwc:if={projectMenuOpen}>
+                        <div class="menu-backdrop" onclick={handleCloseMenus}></div>
+                        <ul class="menu" role="listbox">
+                            <template for:each={projectOptions} for:item="option">
+                                <li key={option.key} class={option.className} role="option"
+                                    data-id={option.id} data-name={option.name} onclick={handlePickProject}>
+                                    {option.name}
+                                </li>
+                            </template>
+                        </ul>
+                    </template>
+                </div>
+
+                <!-- period -->
+                <div class="filter">
+                    <button class="filter-button" type="button" aria-haspopup="listbox"
+                            aria-expanded={periodMenuOpen} onclick={handleTogglePeriod}>
+                        <lightning-icon icon-name="utility:filterList" size="xx-small" class="filter-icon"></lightning-icon>
+                        <span class="filter-text">{period}</span>
+                        <lightning-icon icon-name="utility:chevrondown" size="xx-small" class="filter-chevron"></lightning-icon>
+                    </button>
+                    <template lwc:if={periodMenuOpen}>
+                        <div class="menu-backdrop" onclick={handleCloseMenus}></div>
+                        <ul class="menu" role="listbox">
+                            <template for:each={periodOptions} for:item="option">
+                                <li key={option.name} class={option.className} role="option"
+                                    data-name={option.name} onclick={handlePickPeriod}>
+                                    {option.name}
+                                </li>
+                            </template>
+                            <template lwc:if={isCustom}>
+                                <div class="range">
+                                    <label class="range-label" for="fromDate">{labels.FROM}</label>
+                                    <input id="fromDate" class="range-input" type="date"
+                                           value={fromDate} onchange={handleFromDate} />
+                                    <label class="range-label" for="toDate">{labels.TO}</label>
+                                    <input id="toDate" class="range-input" type="date"
+                                           value={toDate} onchange={handleToDate} />
+                                </div>
+                            </template>
+                        </ul>
+                    </template>
+                </div>
+            </div>
+        </div>
+
+        <template lwc:if={error}>
+            <div class="banner banner_error" role="alert">
+                <lightning-icon icon-name="utility:error" size="x-small" class="banner-icon"></lightning-icon>
+                <span class="banner-text">{error}</span>
+                <button class="banner-close" type="button" aria-label="Close" onclick={handleCloseError}>✕</button>
+            </div>
+        </template>
+
+        <div class="pipeline-sub">
+            <p class="pipeline-subtitle">{labels.SUBTITLE}</p>
+            <div class="toggle" role="group" aria-label={labels.SUBTITLE}>
+                <button class={revenueClass} type="button" onclick={handleRevenue}>{labels.REVENUE}</button>
+                <button class={unitsClass} type="button" onclick={handleUnits}>{labels.UNITS}</button>
+            </div>
+        </div>
+
+        <div class="chart-wrap">
+            <canvas class="chart-canvas"></canvas>
+            <template lwc:if={loading}>
+                <div class="chart-overlay" role="status">
+                    <span class="spinner" aria-hidden="true"></span>
+                </div>
+            </template>
+            <template lwc:elseif={showEmpty}>
+                <p class="chart-empty">{labels.EMPTY}</p>
+            </template>
+        </div>
+    </section>
+</template>

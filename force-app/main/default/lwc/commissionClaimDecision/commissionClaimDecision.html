@@ -1,0 +1,73 @@
+<template>
+    <div class="slds-p-around_medium">
+        <template lwc:if={idle}>
+            <p class="slds-text-color_weak">{idleMessage}</p>
+        </template>
+        <template lwc:else>
+            <p class="slds-text-heading_small slds-m-bottom_x-small">{heading}</p>
+            <template lwc:if={owedLine}>
+                <p class="slds-text-body_regular slds-m-bottom_small"><strong>{owedLine}</strong></p>
+            </template>
+
+            <template lwc:if={canDecide}>
+                <lightning-input
+                    type="number"
+                    formatter="decimal"
+                    step="0.01"
+                    label={text.amountLabel}
+                    field-level-help={text.amountHelp}
+                    value={amount}
+                    onchange={handleAmount}
+                    class="slds-m-bottom_small"
+                ></lightning-input>
+                <lightning-textarea
+                    label={text.reasonLabel}
+                    field-level-help={text.reasonHelp}
+                    value={reason}
+                    onchange={handleReason}
+                ></lightning-textarea>
+            </template>
+
+            <template lwc:if={canRelease}>
+                <lightning-input
+                    label={text.referenceLabel}
+                    field-level-help={text.referenceHelp}
+                    value={reference}
+                    onchange={handleReference}
+                    class="slds-m-bottom_small"
+                ></lightning-input>
+                <lightning-input
+                    type="date"
+                    label={text.paidOnLabel}
+                    value={paidOn}
+                    onchange={handlePaidOn}
+                ></lightning-input>
+            </template>
+        </template>
+    </div>
+    <footer class="slds-modal__footer slds-p-around_small slds-text-align_right">
+        <lightning-button label={text.cancel} onclick={close} class="slds-m-right_x-small"></lightning-button>
+        <template lwc:if={canDecide}>
+            <lightning-button
+                label={text.reject}
+                disabled={rejectDisabled}
+                onclick={handleReject}
+                class="slds-m-right_x-small"
+            ></lightning-button>
+            <lightning-button
+                variant="brand"
+                label={text.approve}
+                disabled={busy}
+                onclick={handleApprove}
+            ></lightning-button>
+        </template>
+        <template lwc:if={canRelease}>
+            <lightning-button
+                variant="brand"
+                label={text.release}
+                disabled={releaseDisabled}
+                onclick={handleRelease}
+            ></lightning-button>
+        </template>
+    </footer>
+</template>

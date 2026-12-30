@@ -1,0 +1,96 @@
+<template>
+    <!-- Laid out like Finance's "Investment Advisor OR Customer Service - Receipt confirmation Format_v1" sheet. -->
+    <div class="rcf">
+        <div class="rcf-title">
+            <div>INVESTMENT ADVISOR / CUSTOMER SERVICE</div>
+            <div>RECEIPT CONFIRMATION FORM</div>
+        </div>
+        <div class="rcf-subtitle">Please complete all applicable fields and submit to Finance with supporting evidence.</div>
+
+        <div class="rcf-section">A. PROJECT &amp; UNIT DETAILS</div>
+        <div class="rcf-row"><div class="rcf-label">Project Name</div><div class="rcf-value rcf-readonly">{projectName}</div></div>
+        <div class="rcf-row"><div class="rcf-label">Tower / Block</div><div class="rcf-value rcf-readonly">{towerBlock}</div></div>
+        <div class="rcf-row"><div class="rcf-label">Floor</div><div class="rcf-value rcf-readonly">{floor}</div></div>
+        <div class="rcf-row"><div class="rcf-label">Unit No.</div><div class="rcf-value rcf-readonly">{unitNo}</div></div>
+        <div class="rcf-row"><div class="rcf-label">Material Code</div><div class="rcf-value rcf-readonly">{materialCode}</div></div>
+
+        <div class="rcf-section">B. CUSTOMER &amp; RECEIPT DETAILS</div>
+        <div class="rcf-row"><div class="rcf-label">Name of the Customer</div><div class="rcf-value rcf-readonly">{customerName}</div></div>
+        <div class="rcf-row">
+            <div class="rcf-label">{amountLabel}<abbr class="slds-required" title="required">*</abbr></div>
+            <div class="rcf-value">
+                <lightning-input type="number" step="0.01" variant="label-hidden" label={amountLabel}
+                    value={amountValue} onchange={handleAmount} required></lightning-input>
+            </div>
+        </div>
+        <div class="rcf-row">
+            <div class="rcf-label">Payment Method<abbr class="slds-required" title="required">*</abbr></div>
+            <div class="rcf-value">
+                <lightning-combobox variant="label-hidden" label="Payment Method" value={paymentMode}
+                    options={modeOptions} onchange={handleMode} required></lightning-combobox>
+            </div>
+        </div>
+        <div class="rcf-row">
+            <div class="rcf-label">Remarks<template lwc:if={remarksRequired}><abbr class="slds-required" title="required">*</abbr>
+                <div class="rcf-hint">The amount is not the {dueLabel}: say why.</div></template></div>
+            <div class="rcf-value">
+                <lightning-textarea variant="label-hidden" label="Remarks" value={remarks}
+                    onchange={handleRemarks} required={remarksRequired}></lightning-textarea>
+            </div>
+        </div>
+
+        <div class="rcf-section">C. PAYMENT REFERENCE DETAILS</div>
+        <template lwc:if={isCheque}>
+            <div class="rcf-row">
+                <div class="rcf-label">Cheque No.<abbr class="slds-required" title="required">*</abbr></div>
+                <div class="rcf-value">
+                    <lightning-input variant="label-hidden" label="Cheque No." value={chequeNo}
+                        onchange={handleChequeNo} required></lightning-input>
+                </div>
+            </div>
+            <div class="rcf-row">
+                <div class="rcf-label">{chequeAmountLabel}<abbr class="slds-required" title="required">*</abbr></div>
+                <div class="rcf-value">
+                    <lightning-input type="number" step="0.01" variant="label-hidden" label={chequeAmountLabel}
+                        value={chequeAmount} onchange={handleChequeAmount} required></lightning-input>
+                </div>
+            </div>
+        </template>
+        <template lwc:if={isTransfer}>
+            <div class="rcf-row">
+                <div class="rcf-label">Fund Transfer Reference</div>
+                <div class="rcf-value">
+                    <lightning-input variant="label-hidden" label="Fund Transfer Reference" value={transferReference}
+                        onchange={handleTransferReference}></lightning-input>
+                </div>
+            </div>
+        </template>
+        <template lwc:if={showBank}>
+            <div class="rcf-row">
+                <div class="rcf-label">Bank / Branch (optional)</div>
+                <div class="rcf-value">
+                    <lightning-input variant="label-hidden" label="Bank / Branch" value={bank}
+                        onchange={handleBank}></lightning-input>
+                </div>
+            </div>
+        </template>
+        <template lwc:if={referenceNote}>
+            <div class="rcf-row"><div class="rcf-note">{referenceNote}</div></div>
+        </template>
+
+        <div class="rcf-section">D. SUBMISSION &amp; CONFIRMATION</div>
+        <div class="rcf-row"><div class="rcf-label">Investment Advisor / Customer Service Name</div><div class="rcf-value rcf-readonly">{submitterName}</div></div>
+        <div class="rcf-row">
+            <div class="rcf-label">Date<abbr class="slds-required" title="required">*</abbr></div>
+            <div class="rcf-value">
+                <lightning-input type="date" variant="label-hidden" label="Date" value={receiptDate}
+                    onchange={handleDate} required></lightning-input>
+            </div>
+        </div>
+
+        <div class="rcf-confirm">
+            <lightning-input type="checkbox" checked={documentConfirmed} onchange={handleConfirm} required
+                label="I confirm that the above receipt details are accurate and that the relevant supporting document (cheque copy or fund transfer confirmation) has been provided to Finance."></lightning-input>
+        </div>
+    </div>
+</template>

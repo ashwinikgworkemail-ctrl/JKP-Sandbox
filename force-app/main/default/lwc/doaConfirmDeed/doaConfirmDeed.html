@@ -1,0 +1,75 @@
+<template>
+    <div class="visit-modal">
+        <div class="modal-header">
+            <div class="logo-container">
+                <img src={logoWhite} alt="John Keells Logo" class="logo" />
+            </div>
+            <div class="header-title">Confirm / amend the Deed of Assignment</div>
+        </div>
+
+        <div class="modal-body">
+            <template lwc:if={isLoading}>
+                <lightning-spinner alternative-text="Loading..." size="medium"></lightning-spinner>
+            </template>
+
+            <div class="form-container">
+                <template lwc:if={view}>
+                    <div class="context">
+                        <div class="context-item">
+                            <span class="context-label">Ticket</span>
+                            <span class="context-value">{view.caseNumber}</span>
+                        </div>
+                        <div class="context-item">
+                            <span class="context-label">Assignor (current owner)</span>
+                            <span class="context-value">{assignorLabel}</span>
+                        </div>
+                        <div class="context-item">
+                            <span class="context-label">Assignee (new buyer)</span>
+                            <span class="context-value">{assigneeLabel}</span>
+                        </div>
+                        <div class="context-item">
+                            <span class="context-label">Unit</span>
+                            <span class="context-value">{unitLabel}</span>
+                        </div>
+                        <div class="context-item">
+                            <span class="context-label">Settlement</span>
+                            <span class="context-value">{settlementLabel}</span>
+                        </div>
+                    </div>
+                </template>
+
+                <template lwc:if={nothingToDo}>
+                    <div class="notice">{view.message}</div>
+                </template>
+
+                <template lwc:if={hasStep}>
+                    <h2 class="section-title">1. The deed</h2>
+                    <c-case-clm-document class="clm-doc" record-id={caseId} config-key="Deed_Of_Assignment"
+                        needs-lawyer heading="Generate the Deed of Assignment"
+                        hint="Pick the lawyer and deed number, generate, and read it. To amend, correct the ticket or the booking and generate again. Only the version previewed when you confirm is filed and sent."
+                        onready={handleClmReady} oncleared={handleClmCleared}></c-case-clm-document>
+                    <template lwc:if={hasEarlierVersions}>
+                        <p class="hint">{earlierVersionsLabel}</p>
+                    </template>
+
+                    <h2 class="section-title">2. Confirm</h2>
+                    <div class="notice">{sendNote}</div>
+                    <lightning-textarea class="slds-m-top_small" label="Remarks (optional)"
+                        value={remarks} onchange={handleRemarks}></lightning-textarea>
+                </template>
+            </div>
+        </div>
+
+        <div class="modal-footer">
+            <div class="footer-copyright">&#128274; John Keells Properties&trade; &bull; All Rights Reserved</div>
+            <div class="footer-actions">
+                <button class="footer-btn cancel-btn" onclick={handleCancel}>Cancel</button>
+                <template lwc:if={hasStep}>
+                    <button class="footer-btn primary-btn" onclick={handleConfirm} disabled={confirmDisabled}>
+                        Confirm &amp; Send to Customer
+                    </button>
+                </template>
+            </div>
+        </div>
+    </div>
+</template>

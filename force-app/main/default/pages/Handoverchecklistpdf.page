@@ -1,0 +1,84 @@
+<apex:page controller="HandoverChecklistPdfController" renderAs="pdf" applyHtmlTag="false" applyBodyTag="false" showHeader="false" sidebar="false" standardStylesheets="false" cache="false">
+<html>
+<head>
+<style type="text/css">
+    @page { size: A4 portrait; margin: 10mm; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 9px; color: #111; }
+    /* separate borders: each cell draws only its own right/bottom edge, so no stray line is left at a page break */
+    table { width: 100%; border-collapse: separate; border-spacing: 0; border-top: 1px solid #444; border-left: 1px solid #444; }
+    td, th { border: none; border-right: 1px solid #444; border-bottom: 1px solid #444; padding: 4px 6px; vertical-align: middle; }
+    tr { page-break-inside: avoid; }
+    thead { display: table-header-group; }
+    .title { text-align: center; font-size: 16px; font-weight: bold; padding: 10px; font-family: "Times New Roman", serif; }
+    .subtitle { text-align: center; font-size: 11px; font-weight: bold; padding: 8px; font-family: "Times New Roman", serif; }
+    .lbl { width: 14%; background: #f1f1f1; font-size: 7px; font-weight: bold; }
+    .val { font-size: 9px; font-weight: bold; }
+    .colhead { background: #eceff4; text-align: center; font-weight: bold; font-family: "Times New Roman", serif; padding: 8px 4px; }
+    .ci { width: 12%; font-weight: bold; text-align: center; border-bottom: none; }
+    .ci.re { border-bottom: 1px solid #444; }
+    .sec { background: #f1f1f1; text-align: center; font-weight: bold; text-decoration: underline; font-family: "Times New Roman", serif; }
+    .secblank { background: #f1f1f1; }
+    .itemtitle { font-weight: bold; background: #fafafa; }
+    .l1 { padding-left: 18px; }
+    .l2 { padding-left: 34px; }
+    .c { text-align: center; }
+    .cb { display: inline-block; width: 9px; height: 9px; border: 1px solid #111; line-height: 9px; text-align: center; font-size: 9px; font-family: "Arial Unicode MS", Arial, sans-serif; }
+</style>
+</head>
+<body>
+    <!-- Merge fields in HTML context are already HTML-encoded by Visualforce, so no HTMLENCODE() here
+         (wrapping them encoded twice and showed &amp; / &#39; literally). -->
+    <table>
+        <tr><td colspan="2" class="title">{!propertyTitle}</td></tr>
+        <tr><td colspan="2" class="subtitle">Final Inspection / Handover Inventory List</td></tr>
+        <tr><td class="lbl">Apartment Type:</td><td class="val">{!apartmentType}</td></tr>
+        <tr><td class="lbl">Tower:</td><td class="val">{!tower}</td></tr>
+        <tr><td class="lbl">Level:</td><td class="val">{!level}</td></tr>
+        <tr><td class="lbl">Apartment:</td><td class="val">{!apartment}</td></tr>
+    </table>
+
+    <table>
+        <thead>
+            <tr>
+                <th class="colhead" style="width:12%;">ITEM</th>
+                <th class="colhead" style="width:34%;">CHECK ITEMS</th>
+                <th class="colhead" style="width:7%;">Unit</th>
+                <th class="colhead" style="width:10%;">Handed<br/>over Qty</th>
+                <th class="colhead" style="width:9%;">QC<br/>Completed</th>
+                <th class="colhead" style="width:28%;">Remarks</th>
+            </tr>
+        </thead>
+        <tbody>
+            <apex:repeat value="{!lines}" var="l">
+                <tr>
+                    <td class="{!l.itemCss}">{!l.room}</td>
+
+                    <apex:outputPanel layout="none" rendered="{!l.kind == 'section'}">
+                        <td class="sec">{!l.text}</td>
+                        <td class="secblank"></td>
+                        <td class="secblank"></td>
+                        <td class="secblank"></td>
+                        <td class="secblank"></td>
+                    </apex:outputPanel>
+
+                    <apex:outputPanel layout="none" rendered="{!l.kind == 'item'}">
+                        <td class="itemtitle" colspan="5">{!l.text}</td>
+                    </apex:outputPanel>
+
+                    <apex:outputPanel layout="none" rendered="{!l.kind == 'row'}">
+                        <td class="{!l.indentClass}">{!l.text}</td>
+                        <td class="c">{!l.unit}</td>
+                        <td class="c">{!l.handedQty}</td>
+                        <td class="c">
+                            <apex:outputPanel layout="none" rendered="{!l.qcCompleted}"><span class="cb">&#10003;</span></apex:outputPanel>
+                            <apex:outputPanel layout="none" rendered="{!NOT(l.qcCompleted)}"><span class="cb">&#160;</span></apex:outputPanel>
+                        </td>
+                        <td>{!l.remarks}</td>
+                    </apex:outputPanel>
+                </tr>
+            </apex:repeat>
+        </tbody>
+    </table>
+</body>
+</html>
+</apex:page>

@@ -1,0 +1,284 @@
+<template>
+    <lightning-card>
+        <div class="upload-container">
+
+            <!-- Header: title left, buttons right -->
+            <div class="page-header">
+                <div class="page-title">
+                    <h2>Inventory Workbook Upload</h2>
+                    <p>
+                        Manage Companies, Projects, Blocks, Floors, Units and Parking
+                        in one workbook. Existing records are updated, new records are created.
+                    </p>
+                </div>
+
+                <div class="header-actions">
+                    <button
+                        type="button"
+                        class="outline-btn"
+                        onclick={handleBrowseClick}
+                        disabled={isLoading}>
+                        <lightning-icon icon-name="utility:upload" size="xx-small"></lightning-icon>
+                        <span>Upload File</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        class="outline-btn"
+                        onclick={handleDownloadTemplate}
+                        disabled={isLoading}>
+                        <lightning-icon icon-name="utility:download" size="xx-small"></lightning-icon>
+                        <span>Download Template</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Guidelines -->
+            <div class="guidelines">
+                <div class="guidelines-title">
+                    <lightning-icon icon-name="utility:info" size="xx-small"></lightning-icon>
+                    <span>Guidelines</span>
+                </div>
+
+                <div class="guidelines-body">
+                    <p>Every row needs its <b>matching code</b>. Child sheets also need their <b>parent code</b>.</p>
+                    <p>Fill the sheets in this order: <b>Company, Project, Block, Floor, Unit, Parking</b>.</p>
+                    <p><b>Mandatory columns per sheet:</b></p>
+                    <ul>
+                        <li><b>Company</b> → Company_Code__c, Name</li>
+                        <li><b>Project</b> → Project_Code__c, Name, Company_Code__c</li>
+                        <li><b>Block</b> → Block_Code__c, Name, Project_Code__c</li>
+                        <li><b>Floor</b> → Floor_Code__c, Block_Code__c</li>
+                        <li><b>Unit</b> → Unit_Name_Code__c, Floor_Code__c</li>
+                        <li><b>Parking</b> → Material_Code__c, Block_Code__c</li>
+                    </ul>
+                    <p>Each parent code must exist in the parent sheet or already in Salesforce.</p>
+                    <p>Use the <b>exact headers</b> from the downloaded template. Empty cells clear the value on existing records.</p>
+                </div>
+            </div>
+
+            <!-- Hidden native file input -->
+            <input
+                type="file"
+                class="hidden-input"
+                data-id="fileInput"
+                accept=".xlsx,.xls"
+                onchange={handleFileChange} />
+
+            <!-- Drop zone -->
+            <div
+                class={dropZoneClass}
+                role="button"
+                tabindex="0"
+                onclick={handleBrowseClick}
+                onkeydown={handleDropKeydown}
+                ondragover={handleDragOver}
+                ondragleave={handleDragLeave}
+                ondrop={handleDrop}>
+
+                <lightning-icon icon-name="utility:upload" size="large" class="drop-icon"></lightning-icon>
+                <p class="drop-main">Drag &amp; drop your Excel workbook here, or click to browse</p>
+                <p class="drop-sub">Supports .xlsx and .xls files</p>
+
+                <template lwc:if={fileName}>
+                    <div class="file-info">
+                        <lightning-icon icon-name="doctype:excel" size="small"></lightning-icon>
+                        <span>{fileName}</span>
+                    </div>
+                </template>
+            </div>
+
+            <!-- General Error -->
+            <template lwc:if={errorMessage}>
+                <div class="error-message" role="alert">
+                    <lightning-icon icon-name="utility:error" size="small"></lightning-icon>
+                    <span>{errorMessage}</span>
+                </div>
+            </template>
+
+            <!-- Workbook Preview -->
+            <template lwc:if={hasWorkbook}>
+                <div class="preview-section">
+
+                    <div class="preview-heading">
+                        <h3>Excel Data Preview</h3>
+
+                        <p>
+                            Review each worksheet and its row-level errors
+                            before uploading the inventory to Salesforce.
+                        </p>
+                    </div>
+
+                    <!-- Summary -->
+                    <!-- <div class="sheet-summary">
+                        <template
+                            for:each={sheetSummaries}
+                            for:item="sheet">
+
+                            <div
+                                class="sheet-row"
+                                key={sheet.name}>
+
+                                <span>{sheet.name}</span>
+
+                                <div class="sheet-summary-counts">
+                                    <strong>
+                                        {sheet.count} rows
+                                    </strong>
+
+                                    <template lwc:if={sheet.hasErrors}>
+                                        <span class="error-count">
+                                            {sheet.errorCount} errors
+                                        </span>
+                                    </template>
+                                </div>
+                            </div>
+                        </template>
+                    </div> -->
+
+                                        <!-- Six Worksheet Tabs -->
+                    <div class="tab-bar" role="tablist">
+                        <template for:each={sheetTabs} for:item="tab">
+                            <button
+                                key={tab.name}
+                                type="button"
+                                role="tab"
+                                class={tab.tabClass}
+                                data-name={tab.name}
+                                onclick={handleTabClick}>
+                                {tab.label}
+                            </button>
+                        </template>
+                    </div>
+
+                    <template lwc:if={activeTabInfo}>
+
+                        <!-- Worksheet Error Banner -->
+                        <template lwc:if={activeTabInfo.hasErrors}>
+                            <div class="sheet-error-banner" role="alert">
+                                <lightning-icon icon-name="utility:error" size="small"></lightning-icon>
+
+                                <span>
+                                    {activeTabInfo.errorCount}
+                                    row(s) have errors in this
+                                    worksheet. Check the Error
+                                    column for details.
+                                </span>
+                            </div>
+                        </template>
+
+                        <div class="sheet-details">
+                            <span>
+                                <strong>{activeTabInfo.name}</strong>
+                            </span>
+
+                            <span>
+                                {activeTabInfo.count} records
+                            </span>
+                        </div>
+
+                        <!-- Active Worksheet Data -->
+                        <template lwc:if={hasActiveRows}>
+                            <div class="table-container">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <template for:each={tableHeaders} for:item="head">
+                                                <th key={head.key}>{head.label}</th>
+                                            </template>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <template for:each={tableRows} for:item="row">
+                                            <tr key={row.key}>
+                                                <template for:each={row.cells} for:item="cell">
+                                                    <td key={cell.key} class={cell.className}>{cell.value}</td>
+                                                </template>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </template>
+
+                        <template lwc:else>
+                            <div class="empty-state">
+                                <lightning-icon icon-name="utility:info" size="medium"></lightning-icon>
+
+                                <p>
+                                    No records found in this
+                                    worksheet.
+                                </p>
+                            </div>
+                        </template>
+
+                    </template>
+
+                    <!-- Existing Custom Pagination Component -->
+                    <template lwc:if={hasActiveRows}>
+                        <c-custom-pagination-comp
+                            onpagechanged={handlePageChanged}>
+                        </c-custom-pagination-comp>
+                    </template>
+
+                    <!-- Upload Action -->
+                    <div class="actions">
+                        <lightning-button
+                            label="Upload Inventory"
+                            variant="brand"
+                            icon-name="utility:upload"
+                            onclick={handleUpload}
+                            disabled={isSubmitDisabled}>
+                        </lightning-button>
+                    </div>
+                </div>
+            </template>
+
+            <!-- Loading -->
+            <template lwc:if={isLoading}>
+                <div class="loading-area">
+                    <lightning-spinner
+                        alternative-text="Processing inventory"
+                        size="medium">
+                    </lightning-spinner>
+
+                    <p>Processing inventory records...</p>
+                </div>
+            </template>
+
+            <!-- Upload Result Summary -->
+            <!-- <template lwc:if={hasResults}>
+                <div class="results-section">
+                    <h3>Upload Results</h3>
+
+                    <div class="summary-grid">
+
+                        <div class="summary-card inserted">
+                            <span>Inserted</span>
+                            <strong>{inserted}</strong>
+                        </div>
+
+                        <div class="summary-card updated">
+                            <span>Updated</span>
+                            <strong>{updated}</strong>
+                        </div>
+
+                        <div class="summary-card failed">
+                            <span>Failed</span>
+                            <strong>{failed}</strong>
+                        </div>
+
+                    </div>
+
+                    <lightning-datatable
+                        key-field="key"
+                        data={results}
+                        columns={resultColumns}
+                        hide-checkbox-column>
+                    </lightning-datatable>
+                </div>
+            </template> -->
+
+        </div>
+    </lightning-card>
+</template>

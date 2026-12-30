@@ -1,0 +1,79 @@
+<template>
+    <lightning-quick-action-panel header="Generate Cost Sheet">
+        <template if:true={notAtNegotiation}>
+            <p class="slds-p-around_medium">
+                Cost sheets are generated at Negotiation. This booking is at {stageName}.
+            </p>
+        </template>
+
+        <template if:true={noCostSheets}>
+            <p class="slds-p-around_medium">This booking has no cost sheet yet. Generate a cost sheet first.</p>
+        </template>
+
+        <template if:true={showPicker}>
+            <div class="picker">
+                <p class="slds-m-bottom_small">Choose the cost sheet to generate the document for. You can generate one for each cost sheet, as often as you need.</p>
+                <table class="slds-table slds-table_bordered slds-table_cell-buffer">
+                    <thead>
+                        <tr class="slds-line-height_reset">
+                            <th scope="col"></th>
+                            <th scope="col">Cost Sheet</th>
+                            <th scope="col">Payment Plan</th>
+                            <th scope="col">Total (incl. tax)</th>
+                            <th scope="col">Created</th>
+                            <th scope="col"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template for:each={rows} for:item="row">
+                            <tr key={row.key}>
+                                <td>
+                                    <input type="radio" name="costSheet" value={row.costSheetId} checked={row.selected}
+                                        disabled={row.disabled} onchange={handleSelect} aria-label={row.name} />
+                                </td>
+                                <td>{row.name}</td>
+                                <td>{row.describe}</td>
+                                <td>
+                                    <lightning-formatted-number value={row.totalInclusiveOfTax} format-style="currency"
+                                        currency-code={row.currencyCode}></lightning-formatted-number>
+                                </td>
+                                <td><lightning-formatted-date-time value={row.createdDate}></lightning-formatted-date-time></td>
+                                <td class="slds-text-color_weak">{row.unavailableReason}</td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+        </template>
+
+        <template if:true={pdfUrl}>
+            <div class="preview-wrapper">
+                <iframe class="pdf-frame" src={pdfUrl} title="Cost sheet preview"></iframe>
+            </div>
+        </template>
+
+        <template if:true={isLoading}>
+            <div class="slds-is-relative slds-p-around_large">
+                <lightning-spinner alternative-text="Working" size="medium"></lightning-spinner>
+                <p class="loading-text slds-text-align_center">{loadingMessage}</p>
+            </div>
+        </template>
+
+        <template if:true={errorMessage}>
+            <div class="slds-text-color_error slds-p-around_medium">{errorMessage}</div>
+        </template>
+
+        <div slot="footer">
+            <template if:true={pdfUrl}>
+                <lightning-button label="Another Cost Sheet" class="slds-m-right_x-small" onclick={handleAnother}></lightning-button>
+                <lightning-button label="Send To Customer" variant="brand-outline" class="slds-m-right_x-small" onclick={handleSend}
+                    disabled={isLoading}></lightning-button>
+            </template>
+            <lightning-button label="Close" class="slds-m-right_x-small" onclick={handleClose}></lightning-button>
+            <template if:true={showPicker}>
+                <lightning-button label="Generate Cost Sheet" variant="brand" onclick={handleGenerate}
+                    disabled={isGenerateDisabled}></lightning-button>
+            </template>
+        </div>
+    </lightning-quick-action-panel>
+</template>

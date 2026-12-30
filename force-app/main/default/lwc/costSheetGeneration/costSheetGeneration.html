@@ -1,0 +1,215 @@
+<template>
+    <c-jkp-action-shell heading="Generate Cost Sheet" subtitle={stepSubtitle} busy={isLoading}>
+        <template lwc:if={loadError}>
+            <div class="error-banner" role="alert"><lightning-icon icon-name="utility:error" size="x-small"></lightning-icon><span>{loadError}</span></div>
+        </template>
+        <template lwc:if={emailError}>
+            <div class="warning-banner" role="alert"><lightning-icon icon-name="utility:warning" size="x-small"></lightning-icon><span>{emailError}</span></div>
+        </template>
+
+        <!-- STEP 1: unit, payment plan, car parks -->
+        <template if:true={showSelectStep}>
+            <lightning-combobox label="Unit" placeholder="Select an available unit" options={unitOptions}
+                value={selectedUnitId} onchange={handleUnitChange} required></lightning-combobox>
+
+            <div class="slds-grid slds-gutters slds-m-top_small slds-grid_vertical-align-end">
+                <div class="slds-col slds-grow">
+                    <lightning-combobox label="Payment Plan" placeholder={schemePlaceholder} options={schemeOptions}
+                        value={selectedSchemeId} onchange={handleSchemeChange} disabled={noUnit} required></lightning-combobox>
+                </div>
+                <div class="slds-col slds-grow-none">
+                    <lightning-button label="Build Special Plan" icon-name="utility:add" onclick={openBuilder}
+                        disabled={noUnit}></lightning-button>
+                </div>
+            </div>
+            <template if:true={selectedSchemeHint}>
+                <p class="slds-text-body_small slds-text-color_weak slds-m-top_xx-small">{selectedSchemeHint}</p>
+            </template>
+
+            <template if:true={showBuilder}>
+                <div class="slds-box slds-m-top_medium">
+                    <h3 class="slds-text-heading_small slds-m-bottom_x-small">Special payment plan for this booking</h3>
+                    <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_small">
+                        Each installment names an SAP milestone (the Sales Order sends its number). Give a Demand Date to
+                        fix when the installment is demanded; leave it blank to demand it when SAP completes the milestone.
+                        It is due after the milestone's demand window. A plan with any Demand Date is a special plan and is
+                        collected into a virtual account.
+                    </p>
+                    <lightning-input label="Plan Name" value={planName} onchange={handlePlanName} max-length="80"></lightning-input>
+                    <table class="slds-table slds-table_cell-buffer slds-table_bordered slds-m-top_small">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Milestone</th>
+                                <th>%</th>
+                                <th>Display Order</th>
+                                <th>Demand Date</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template for:each={planRows} for:item="row">
+                                <tr key={row.key}>
+                                    <td>{row.number}</td>
+                                    <td>
+                                        <lightning-combobox variant="label-hidden" label="Milestone" options={milestoneOptions}
+                                            value={row.milestoneId} data-key={row.key} data-field="milestoneId"
+                                            onchange={handleRowChange}></lightning-combobox>
+                                    </td>
+                                    <td>
+                                        <lightning-input variant="label-hidden" label="Percent" type="number" step="0.01" min="0"
+                                            max="100" value={row.percent} data-key={row.key} data-field="percent"
+                                            onchange={handleRowChange}></lightning-input>
+                                    </td>
+                                    <td>
+                                        <lightning-input variant="label-hidden" label="Display Order" type="number" step="1"
+                                            value={row.displayOrder} data-key={row.key} data-field="displayOrder"
+                                            onchange={handleRowChange}></lightning-input>
+                                    </td>
+                                    <td>
+                                        <lightning-input variant="label-hidden" label="Demand Date" type="date"
+                                            value={row.dueDate} data-key={row.key} data-field="dueDate"
+                                            onchange={handleRowChange}></lightning-input>
+                                    </td>
+                                    <td>
+                                        <lightning-button-icon icon-name="utility:delete" alternative-text="Remove"
+                                            data-key={row.key} onclick={removeRow}></lightning-button-icon>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                    <div class="slds-grid slds-grid_align-spread slds-m-top_small">
+                        <lightning-button label="Add Installment" icon-name="utility:add" onclick={addRow}></lightning-button>
+                        <span class="slds-text-body_regular">Total: <b>{planTotal}%</b> &nbsp;·&nbsp; {planTypeLabel}</span>
+                    </div>
+                    <div class="slds-grid slds-grid_align-end slds-m-top_small">
+                        <lightning-button label="Cancel" onclick={closeBuilder} class="slds-m-right_x-small"></lightning-button>
+                        <lightning-button variant="brand" label="Save Plan" onclick={savePlan} disabled={isSaving}></lightning-button>
+                    </div>
+                </div>
+            </template>
+
+            <template if:true={hasDefaultParkings}>
+                <div class="slds-m-top_medium">
+                    <span class="slds-form-element__label">Car parks that come with this unit</span>
+                    <p class="slds-text-body_regular">{defaultParkingLabel}</p>
+                </div>
+            </template>
+
+            <template if:true={hasParkings}>
+                <div class="slds-m-top_medium">
+                    <lightning-dual-listbox label="Additional Car Parks (optional)" source-label="Available"
+                        selected-label="Add to this cost sheet" options={parkingOptions} value={selectedParkingIds}
+                        onchange={handleParkingChange} size="4"></lightning-dual-listbox>
+                </div>
+            </template>
+
+            <template if:true={pricingError}>
+                <div class="error-banner slds-m-top_medium" role="alert">
+                    <lightning-icon icon-name="utility:error" size="x-small"></lightning-icon><span>{pricingError}</span>
+                </div>
+            </template>
+
+        </template>
+
+        <!-- STEP 2: priced lines, discount, totals -->
+        <template if:true={showPriceStep}>
+            <template if:true={hasWarnings}>
+                <div class="warning-banner" role="alert">
+                    <lightning-icon icon-name="utility:warning" size="x-small"></lightning-icon>
+                    <ul class="banner-list">
+                        <template for:each={warnings} for:item="w">
+                            <li key={w}>{w}</li>
+                        </template>
+                    </ul>
+                </div>
+            </template>
+
+            <p class="slds-m-bottom_x-small">Unit <b>{selectedUnitLabel}</b> · Plan <b>{selectedSchemeLabel}</b> · {currencyCode}</p>
+            <div class="table-container">
+                <table class="slds-table slds-table_cell-buffer slds-table_bordered slds-table_striped">
+                    <thead>
+                        <tr>
+                            <th>Line</th>
+                            <th>Condition</th>
+                            <th class="slds-text-align_right">Amount</th>
+                            <th class="slds-text-align_right">Tax %</th>
+                            <th class="slds-text-align_right">Tax</th>
+                            <th class="slds-text-align_right">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template for:each={displayLines} for:item="l">
+                            <tr key={l.key} class={l.rowClass}>
+                                <td>{l.name}<template if:true={l.statistical}><div class="slds-text-body_small slds-text-color_weak">Statistical: sent to SAP, not part of the price</div></template></td>
+                                <td>{l.condition}</td>
+                                <td class="slds-text-align_right">{l.amount}</td>
+                                <td class="slds-text-align_right">{l.taxPercent}</td>
+                                <td class="slds-text-align_right">{l.tax}</td>
+                                <td class="slds-text-align_right">{l.total}</td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="slds-grid slds-wrap slds-m-top_medium">
+                <div class="slds-col slds-size_1-of-1 slds-large-size_1-of-2 slds-p-right_small">
+                    <template if:true={specialDiscount}>
+                        <div class="styled-container">
+                            <div class="styled-text"><b>Special Discount Applied</b>: {specialDiscountName} ({specialDiscountLabel})</div>
+                            <div class="slds-text-color_weak slds-text-body_small">Approved for this unit, so no other discount can be added.</div>
+                        </div>
+                    </template>
+                    <template if:true={showDiscountChoice}>
+                        <div class="styled-container">
+                            <lightning-radio-group name="discountApplicable" label="Is discount applicable on this?"
+                                options={discountOptions} value={discountApplicable} type="radio"
+                                onchange={handleDiscountApplicable}></lightning-radio-group>
+                            <template if:true={isDiscountApplicable}>
+                                <div class="slds-grid slds-gutters slds-m-top_small">
+                                    <div class="slds-col">
+                                        <lightning-input type="number" label="Discount Amount" value={discountAmount} min="0"
+                                            max={unitNet} step="0.01" onchange={handleDiscountAmountChange}></lightning-input>
+                                    </div>
+                                    <div class="slds-col">
+                                        <lightning-input type="number" label="Discount % (of the unit price)" value={discountPercent}
+                                            min="0" max="100" step="0.01" onchange={handleDiscountPercentChange}></lightning-input>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+                </div>
+                <div class="slds-col slds-size_1-of-1 slds-large-size_1-of-2 styled-container">
+                    <div class="styled-text slds-text-color_weak">{versionLabel}</div>
+                    <div class="styled-text">Price Exclusive of Taxes: <b>{formattedNet}</b></div>
+                    <template if:true={hasDiscount}>
+                        <div class="styled-text">Discount: <b>-{formattedDiscount}</b></div>
+                    </template>
+                    <div class="styled-text">Total Tax: <b>{formattedTax}</b></div>
+                    <div class="styled-text">Total Inclusive of Taxes: <b>{formattedTotal}</b></div>
+                </div>
+            </div>
+            <template lwc:if={isRevision}>
+                <div class="slds-m-top_medium">
+                    <lightning-textarea label="Reason for this revision" required max-length="2000" value={revisionReason}
+                        placeholder="Why the customer is being re-quoted: plan, discount, unit..." onchange={handleRevisionReason}></lightning-textarea>
+                </div>
+            </template>
+        </template>
+
+        <div slot="footer">
+            <template lwc:if={showSelectStep}>
+                <lightning-button variant="brand" label="Next" icon-name="utility:forward" icon-position="right" onclick={handleNext}
+                    disabled={isNextDisabled} class="btn-confirm"></lightning-button>
+            </template>
+            <template lwc:if={showPriceStep}>
+                <lightning-button label="Back" onclick={handleBack} class="slds-m-right_x-small"></lightning-button>
+                <lightning-button variant="brand" label="Save" icon-name="utility:check" onclick={handleSave}
+                    disabled={isSaving} class="btn-confirm"></lightning-button>
+            </template>
+        </div>
+    </c-jkp-action-shell>
+</template>

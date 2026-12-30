@@ -1,0 +1,103 @@
+<template>
+    <lightning-card title="Checklist Question Import" icon-name="standard:question_best">
+        <div class="slds-p-around_medium">
+            <p class="intro">
+                Download the Excel template, add the complete checklist, and upload it
+                here. The selected Project is used for every imported question.
+            </p>
+
+            <div class="actions">
+                <lightning-button
+                    label="Download Excel Template"
+                    icon-name="utility:download"
+                    onclick={handleDownloadTemplate}
+                    disabled={isBusy}>
+                </lightning-button>
+                <lightning-input
+                    type="file"
+                    label="Upload completed Excel template"
+                    accept=".xlsx"
+                    onchange={handleFileChange}
+                    disabled={isBusy}>
+                </lightning-input>
+            </div>
+
+            <template lwc:if={isBusy}>
+                <lightning-spinner
+                    alternative-text={busyLabel}
+                    size="small">
+                </lightning-spinner>
+                <p class="slds-m-top_small">{busyLabel}</p>
+            </template>
+
+            <template lwc:if={errorMessage}>
+                <div class="message error slds-m-top_medium" role="alert">
+                    {errorMessage}
+                </div>
+            </template>
+
+            <template lwc:if={importErrors.length}>
+                <div class="message error slds-m-top_medium" role="alert">
+                    <p class="slds-text-heading_small">No questions were imported.</p>
+                    <ul class="slds-list_dotted slds-m-left_large">
+                        <template for:each={importErrors} for:item="issue">
+                            <li key={issue}>{issue}</li>
+                        </template>
+                    </ul>
+                </div>
+            </template>
+
+            <template lwc:if={successMessage}>
+                <div class="message success slds-m-top_medium" role="status">
+                    {successMessage}
+                </div>
+            </template>
+
+            <template lwc:if={hasPreview}>
+                <section class="preview slds-m-top_large">
+                    <div class="preview-header">
+                        <div>
+                            <h2 class="slds-text-heading_small">Import preview</h2>
+                            <p>{previewCount} question rows found. Review the sample before importing.</p>
+                        </div>
+                        <lightning-button
+                            variant="brand"
+                            label={importButtonLabel}
+                            onclick={handleImport}
+                            disabled={isBusy}>
+                        </lightning-button>
+                    </div>
+
+                    <div class="table-wrap">
+                        <table class="slds-table slds-table_cell-buffer slds-table_bordered">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Row Key</th>
+                                    <th scope="col">Room / Section</th>
+                                    <th scope="col">Type</th>
+                                    <th scope="col">Category</th>
+                                    <th scope="col">Check Item</th>
+                                    <th scope="col">Parent Row Key</th>
+                                    <th scope="col">Unit Types</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template for:each={previewRows} for:item="row">
+                                    <tr key={row.sheetRow}>
+                                        <td>{row.rowKey}</td>
+                                        <td>{row.section}</td>
+                                        <td>{row.rowType}</td>
+                                        <td>{row.questionCategory}</td>
+                                        <td>{row.question}</td>
+                                        <td>{row.parentRowKey}</td>
+                                        <td>{row.unitTypes}</td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </template>
+        </div>
+    </lightning-card>
+</template>

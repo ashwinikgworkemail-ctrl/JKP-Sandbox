@@ -1,0 +1,132 @@
+<template>
+    <c-jkp-action-shell heading="Next Action" subtitle={shellSubtitle} busy={busy}>
+        <template lwc:if={errorMessage}>
+            <div class="error-banner" role="alert">
+                <lightning-icon icon-name="utility:error" size="x-small"></lightning-icon>
+                <span>{errorMessage}</span>
+            </div>
+        </template>
+
+        <template lwc:if={noTasks}>
+            <div class="info-banner">
+                <lightning-icon icon-name="utility:info" size="x-small"></lightning-icon>
+                <span>There is no open step on this booking for this screen.</span>
+            </div>
+        </template>
+
+        <template lwc:if={hasChoice}>
+            <div class="form-section">
+                <div class="section-title-row">
+                    <div class="section-heading"><span class="step-badge">1</span><span>Open steps on this booking</span></div>
+                </div>
+                <lightning-radio-group
+                    name="step"
+                    label="Open steps on this booking"
+                    variant="label-hidden"
+                    options={taskOptions}
+                    value={selectedId}
+                    onchange={handleSelect}>
+                </lightning-radio-group>
+            </div>
+        </template>
+
+        <template lwc:if={selected}>
+            <div class="context-bar">
+                <div>
+                    <div class="context-title">{selected.subject}</div>
+                    <div class="context-subtext">Assigned to {selected.ownerName}</div>
+                </div>
+                <template lwc:if={selected.dueDate}>
+                    <span class="context-tag"><strong>Due</strong>&nbsp;:&nbsp;<lightning-formatted-date-time value={selected.dueDate} time-zone="UTC" year="numeric" month="short" day="numeric"></lightning-formatted-date-time></span>
+                </template>
+            </div>
+
+            <template lwc:if={hasMissing}>
+                <div class="warning-banner" role="alert">
+                    <lightning-icon icon-name="utility:warning" size="x-small"></lightning-icon>
+                    <div>
+                        <strong>Before this step can be completed:</strong>
+                        <ul class="banner-list">
+                            <template for:each={selected.missing} for:item="gap">
+                                <li key={gap}>{gap}</li>
+                            </template>
+                        </ul>
+                    </div>
+                </div>
+            </template>
+
+            <template lwc:if={hasDocuments}>
+                <div class="form-section">
+                    <div class="section-heading slds-m-bottom_x-small"><span>SPA Documents</span></div>
+                    <p class="section-hint slds-m-bottom_x-small">{documentsHint}</p>
+                    <template for:each={documentLists} for:item="applicant">
+                        <div key={applicant.accountId} class="slds-m-bottom_small">
+                            <div class="slds-text-title_bold">{applicant.accountName} ({applicant.customerType})</div>
+                            <table class="slds-table slds-table_bordered slds-table_cell-buffer slds-m-top_xx-small">
+                                <tbody>
+                                    <template for:each={applicant.items} for:item="i">
+                                        <tr key={i.key}>
+                                            <td>{i.label}</td>
+                                            <td class={i.statusClass}>{i.status}</td>
+                                            <td class="slds-cell-wrap">{i.fileNames}</td>
+                                            <td>
+                                                <template lwc:if={canReturn}>
+                                                    <lightning-input type="checkbox" label="Return" data-key={i.key}
+                                                        checked={i.returning} onchange={handleReturnItem}></lightning-input>
+                                                </template>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </template>
+                </div>
+            </template>
+
+            <template lwc:if={isDecision}>
+                <div class="form-section">
+                    <lightning-combobox name="decision" label="Decision" required options={decisionOptions}
+                        value={decision} onchange={handleDecision}>
+                    </lightning-combobox>
+                    <lightning-textarea name="reason" label={reasonLabel} required={isRejected} value={reason}
+                        onchange={handleReason} class="slds-m-top_small">
+                    </lightning-textarea>
+                </div>
+            </template>
+
+            <template lwc:if={needsReceipt}>
+                <div class="form-section">
+                    <div class="section-title-row">
+                        <div class="section-heading"><span class="step-badge">1</span><span>Customer's Receipt</span></div>
+                    </div>
+                    <p class="section-hint slds-m-bottom_small">Record the payment the customer made. Completing saves the
+                        receipt, asks Finance to confirm it and closes this step.</p>
+                    <c-receipt-entry-form opportunity-id={recordId} amount={selected.suggestedAmount}
+                        due-label="1st tranche balance">
+                    </c-receipt-entry-form>
+                </div>
+            </template>
+
+            <template lwc:if={isSigning}>
+                <c-spa-signing-schedule record-id={recordId} embedded></c-spa-signing-schedule>
+            </template>
+
+            <template lwc:if={isEmail}>
+                <div class="form-section">
+                    <lightning-input type="checkbox" label="I have emailed the customer the 1st tranche balance"
+                        checked={emailSent} onchange={handleEmailSent}>
+                    </lightning-input>
+                </div>
+            </template>
+        </template>
+
+        <div slot="footer">
+            <lightning-button label="Cancel" onclick={handleCancel} class="slds-m-right_x-small"></lightning-button>
+            <template lwc:if={selected}>
+                <lightning-button variant="brand" label="Complete" icon-name="utility:check" onclick={handleComplete}
+                    disabled={saving} class="btn-confirm"></lightning-button>
+            </template>
+        </div>
+    </c-jkp-action-shell>
+</template>

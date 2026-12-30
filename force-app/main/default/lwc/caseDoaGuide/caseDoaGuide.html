@@ -1,0 +1,100 @@
+<template>
+    <template lwc:if={applies}>
+        <!-- No lightning-card: this sits inside the DOA Steps tab, which already names it. -->
+        <div class="guide">
+
+            <!-- Where the case has got to, coloured by how it is going. -->
+            <div class={bannerClass}>
+                <span class="banner-icon" aria-hidden="true">
+                    <lightning-icon icon-name={bannerIcon} size="small" variant="inverse"></lightning-icon>
+                </span>
+                <span class="banner-text">
+                    <span class="banner-stage">{view.stageLabel}</span>
+                    <span class="banner-next">{view.nextAction}</span>
+                </span>
+            </div>
+
+            <template lwc:if={hasGuidance}>
+                <div class="steer">
+                    <span class="steer-title">What to do now</span>
+                    <template for:each={guidance} for:item="line">
+                        <span key={line.key} class="steer-line">{line.text}</span>
+                    </template>
+                </div>
+            </template>
+
+            <template lwc:if={showRejection}>
+                <div class="rejected" role="alert">
+                    <span class="rejected-title">{view.rejectionTitle}</span>
+                    <span class="rejected-body">{view.rejectionComments}</span>
+                </div>
+            </template>
+
+            <!-- The two facts people look for first. -->
+            <div class="facts">
+                <template lwc:if={view.showApproval}>
+                    <div class="fact">
+                        <span class="fact-label">Approval</span>
+                        <span class={approvalClass}>{approvalLabel}</span>
+                    </div>
+                </template>
+                <template lwc:if={view.settlementType}>
+                    <div class="fact">
+                        <span class="fact-label">Settlement</span>
+                        <span class="fact-value">{view.settlementType}</span>
+                    </div>
+                </template>
+            </div>
+
+            <!-- Documents, as a count and a bar. -->
+            <div class="docs">
+                <div class="docs-head">
+                    <span class="docs-label">Documents</span>
+                    <span class={docsCountClass}>{documentsCount}</span>
+                </div>
+                <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+                     aria-valuenow={progressPercent} aria-label={documentsLabel}>
+                    <span class={barFillClass} style={progressStyle}></span>
+                </div>
+                <p class="docs-note">{documentsLabel}</p>
+            </div>
+
+            <!-- The six steps, numbered, with a line running between them. -->
+            <ul class="steps">
+                <template for:each={steps} for:item="step">
+                    <li key={step.key} class={step.rowClass}>
+                        <span class="marker" aria-hidden="true">
+                            <template lwc:if={step.isDone}>
+                                <lightning-icon icon-name="utility:check" size="xx-small"
+                                                variant="inverse"></lightning-icon>
+                            </template>
+                            <template lwc:else>
+                                <span class="marker-num">{step.number}</span>
+                            </template>
+                        </span>
+                        <span class="step-text">
+                            <span class="step-label">{step.label}</span>
+                            <template lwc:if={step.detail}>
+                                <span class="step-detail">{step.detail}</span>
+                            </template>
+                        </span>
+                        <template lwc:if={step.isCurrent}>
+                            <span class="step-now">Now</span>
+                        </template>
+                    </li>
+                </template>
+            </ul>
+        </div>
+    </template>
+
+    <template lwc:if={loadError}>
+        <div class="guide">
+            <div class="banner banner_bad">
+                <span class="banner-text">
+                    <span class="banner-stage">This panel could not load</span>
+                    <span class="banner-next">{loadError}</span>
+                </span>
+            </div>
+        </div>
+    </template>
+</template>

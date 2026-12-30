@@ -1,0 +1,62 @@
+<template>
+    <div class="clm">
+        <div class="clm-head">
+            <p class="clm-title">{heading}</p>
+            <template lwc:if={hint}><p class="clm-hint">{hint}</p></template>
+        </div>
+
+        <template lwc:if={showPicker}>
+            <c-search-lawyer-detail
+                card-title="Lawyer"
+                preview-button-label={generateLabel}
+                onlawyerselect={handleLawyerSelect}
+                onlawyerclear={handleLawyerClear}
+                onpreviewdocument={handleLawyerGenerate}>
+            </c-search-lawyer-detail>
+        </template>
+
+        <template lwc:if={showGenerateButton}>
+            <div class="clm-actions">
+                <lightning-button label={generateLabel} variant="brand-outline" icon-name="utility:file"
+                    onclick={handleGenerate} disabled={generateDisabled}></lightning-button>
+            </div>
+        </template>
+
+        <template lwc:if={isWorking}>
+            <div class="clm-working">
+                <lightning-spinner alternative-text="Working" size="small"></lightning-spinner>
+                <p>{workingMessage}</p>
+            </div>
+        </template>
+
+        <template lwc:if={errorMessage}>
+            <p class="clm-error">{errorMessage}</p>
+        </template>
+
+        <template lwc:if={hasPreview}>
+            <div class="clm-preview-head">
+                <p class="clm-ready">{readyNote}</p>
+                <lightning-button variant="base" label="Open in new tab" icon-name="utility:new_window"
+                    icon-position="right" onclick={handleOpenInNewTab}></lightning-button>
+            </div>
+            <div class="clm-preview">
+                <iframe class="clm-frame" src={pdfUrl} title="Document preview"></iframe>
+            </div>
+        </template>
+
+        <template lwc:if={showSave}>
+            <div class="clm-actions">
+                <lightning-button label={saveLabel} variant="brand" icon-name="utility:upload"
+                    onclick={handleSave} disabled={saveDisabled}></lightning-button>
+            </div>
+        </template>
+
+        <template lwc:if={filedName}>
+            <div class="clm-filed">
+                <lightning-icon icon-name="utility:success" size="x-small" variant="success"></lightning-icon>
+                <span>{filedName} saved to {folderName}.</span>
+                <lightning-button variant="base" label="Generate another" onclick={handleAnother}></lightning-button>
+            </div>
+        </template>
+    </div>
+</template>

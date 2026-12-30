@@ -1,0 +1,45 @@
+<template>
+    <lightning-quick-action-panel header="Change DLP Dates">
+        <template lwc:if={isLoading}>
+            <lightning-spinner alternative-text="Loading" size="small"></lightning-spinner>
+        </template>
+        <template lwc:if={view}>
+            <p class="slds-m-bottom_small">Unit <b>{view.unitName}</b>. {currentLine}</p>
+            <template lwc:if={view.lastReason}>
+                <p class="slds-text-color_weak slds-m-bottom_small">Last reason: {view.lastReason}</p>
+            </template>
+            <template lwc:if={hasBookings}>
+                <p class="slds-text-color_weak slds-m-bottom_small">Bookings: {bookingsLine}</p>
+            </template>
+            <template lwc:if={view.canChange}>
+                <div class="slds-grid slds-gutters">
+                    <div class="slds-col">
+                        <lightning-input type="date" label="DLP Start Date" value={startDate} required
+                            onchange={handleStart}></lightning-input>
+                    </div>
+                    <div class="slds-col">
+                        <lightning-input type="date" label="DLP End Date" value={endDate} required
+                            onchange={handleEnd}></lightning-input>
+                    </div>
+                </div>
+                <lightning-textarea label={reasonLabel} value={reason} required={reasonRequired}
+                    max-length="255" onchange={handleReason}></lightning-textarea>
+                <p class="slds-text-color_weak slds-m-top_x-small">Reminders to the customer follow the new End Date.
+                    Every change is kept in the unit's history.</p>
+            </template>
+            <template lwc:else>
+                <div class="slds-notify slds-notify_alert slds-alert_warning" role="alert">{view.whyNot}</div>
+            </template>
+        </template>
+        <template lwc:if={error}>
+            <div class="slds-text-color_error slds-m-top_small" role="alert">{error}</div>
+        </template>
+        <div slot="footer">
+            <lightning-button label="Cancel" onclick={close}></lightning-button>
+            <template lwc:if={canSave}>
+                <lightning-button class="slds-m-left_x-small" variant="brand" label="Save" onclick={handleSave}
+                    disabled={isLoading}></lightning-button>
+            </template>
+        </div>
+    </lightning-quick-action-panel>
+</template>

@@ -1,0 +1,423 @@
+@import 'c/customerPortalStyles';
+
+/* Support (Figma p56 empty list, p57 / p58 raise a request, p59 raised, p60 list).
+   The look comes from c/customerPortalStyles; this file only holds what was measured for this screen. */
+
+/* ---------- page head: title + button on one row, the intro runs the full width under both (p56, p60) ---------- */
+.sr-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+        'title actions'
+        'intro intro';
+    column-gap: 24px;
+    row-gap: 0;
+    align-items: start;
+    margin-bottom: 14px;
+}
+
+.sr-head__title {
+    grid-area: title;
+}
+
+.sr-head__actions {
+    grid-area: actions;
+}
+
+/* Figma p60: 183px wide */
+.sr-raise {
+    padding: 0 17px;
+}
+
+.sr-head__intro {
+    grid-area: intro;
+    max-width: none;
+}
+
+.sr-alert {
+    align-items: center;
+    justify-content: space-between;
+}
+
+.sr-alert__text {
+    margin: 0;
+}
+
+/* ---------- toolbar: DLP period left, project filter right (p60) ---------- */
+/* Figma p60: the DLP line on the left, the filters on the right, both level with each other and the filters' right
+   edge on the table's. The filters keep that top-right place however many DLP lines there are: the lines stack in
+   their own column instead of pushing the filters onto a row of their own. */
+.sr-toolbar {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px 24px;
+    margin-bottom: 14px;
+}
+
+.sr-dlps {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    min-width: 0;
+    padding-top: 2px; /* 36px lines centred on the 40px filters */
+}
+
+.sr-dlp {
+    max-width: 100%;
+}
+
+.sr-filters {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-left: auto;
+}
+
+/* Too narrow for a DLP line (447px) and both filters side by side: the filters take their own row, still on the right */
+@media (max-width: 1240px) and (min-width: 769px) {
+    .sr-toolbar {
+        flex-wrap: wrap;
+    }
+
+    .sr-dlps {
+        flex-basis: 100%;
+    }
+
+    .sr-dlps:empty {
+        display: none;
+    }
+}
+
+.sr-filter {
+    cursor: pointer;
+}
+
+.sr-filter__label {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-right: 28px;
+    overflow: hidden;
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 400; /* Figma: regular weight, so "Filter By Projects" keeps its space before the arrow */
+    color: var(--cp-filter-ink);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* a transparent button lies over the whole filter: click and keyboard open the portal's own list below it */
+.sr-filter__btn {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    cursor: pointer;
+}
+
+.sr-filter__btn:focus {
+    outline: none;
+}
+
+.sr-filter:focus-within,
+.sr-filter:has(.sr-filter__btn[aria-expanded='true']) {
+    border-color: var(--cp-navy);
+}
+
+.sr-filter__btn:focus-visible {
+    box-shadow: var(--cp-focus);
+}
+
+/* the list, as on My Accounts: white panel, items with room on both sides, the chosen one in navy */
+.sr-filter__menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 30;
+    min-width: 100%;
+    max-width: calc(100vw - 32px);
+    max-height: 60vh;
+    margin: 0;
+    padding: 6px;
+    border: 1px solid var(--cp-filter-border);
+    border-radius: var(--cp-radius-sm);
+    background: var(--cp-surface);
+    box-shadow: var(--cp-shadow-modal);
+    list-style: none;
+    overflow-y: auto;
+    cursor: default;
+}
+
+.sr-filter__item {
+    padding: 10px 14px;
+    border-radius: 6px;
+    color: var(--cp-filter-ink);
+    font-size: 16px;
+    line-height: 20px;
+    font-weight: 400;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.sr-filter__item:hover {
+    background: var(--cp-tint);
+}
+
+.sr-filter__item:focus {
+    outline: none;
+}
+
+.sr-filter__item:focus-visible {
+    outline: 2px solid var(--cp-navy);
+    outline-offset: -2px;
+}
+
+.sr-filter__item_active,
+.sr-filter__item_active:hover {
+    background: var(--cp-navy);
+    color: #ffffff;
+}
+
+/* ---------- table (p60: 936px, navy head; first row 87px, then 76px; text sits near the top of a row,
+   single-line values 2px under the first description line, badge 1px above it) ---------- */
+.sr-table {
+    table-layout: fixed;
+    min-width: 720px;
+}
+
+/* one line at the Figma width; a narrow window may wrap a heading instead of overlapping the next one */
+.sr-table th {
+    padding-top: 8px;
+    padding-bottom: 8px;
+    white-space: normal;
+}
+
+.sr-table td {
+    padding-top: 16px;
+    padding-bottom: 18px;
+    vertical-align: top;
+}
+
+.sr-table td.sr-col_desc {
+    padding-top: 14px;
+    padding-bottom: 20px;
+}
+
+.sr-table td.sr-col_status {
+    padding-top: 15px;
+}
+
+.sr-table tbody tr:first-child td {
+    padding-top: 26px;
+}
+
+.sr-table tbody tr:first-child td.sr-col_desc {
+    padding-top: 24px;
+    padding-bottom: 23px;
+}
+
+.sr-table tbody tr:first-child td.sr-col_status {
+    padding-top: 25px;
+}
+
+.sr-col_status .cp-badge {
+    vertical-align: top;
+    /* a long status ("Waiting for Customer's Acknowledgement") wraps inside the column instead of running off it */
+    max-width: 100%;
+    height: auto;
+    min-height: 24px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    white-space: normal;
+    text-align: center;
+}
+
+.sr-table .sr-col_num {
+    width: 3.85%;
+    padding-right: 0;
+}
+
+/* 176px of text: "Garbage Not Being Disposed" stays on one line as in Figma */
+.sr-table .sr-col_desc {
+    width: 21.8%;
+    padding-right: 8px;
+}
+
+.sr-table .sr-col_project {
+    width: 13.46%;
+    padding-right: 12px;
+}
+
+.sr-table .sr-col_id {
+    width: 14.96%;
+    padding-right: 12px;
+    padding-left: 12px;
+    text-align: center;
+}
+
+.sr-table .sr-col_date {
+    width: 14.1%;
+    padding-right: 12px;
+}
+
+.sr-table .sr-col_type {
+    width: 14.96%;
+    padding-right: 12px;
+}
+
+.sr-table .sr-col_status {
+    width: 16.87%;
+}
+
+/* ---------- empty list (p56: picture 254px wide about 146px under the intro, text 20px #999) ---------- */
+.sr-empty {
+    padding: 132px 16px 64px;
+}
+
+.sr-empty__text {
+    margin-top: 20px;
+}
+
+/* ---------- raise a request (p57 / p58) ---------- */
+.sr-modal:focus,
+.sr-done:focus {
+    outline: none;
+}
+
+/* an empty select shows its placeholder in the light grey of the other placeholders */
+.sr-select_empty {
+    color: var(--cp-placeholder);
+}
+
+.sr-select_empty option {
+    color: var(--cp-ink);
+}
+
+.sr-submit {
+    width: 320px;
+    max-width: 100%;
+}
+
+/* ---------- raised (p59: 640 x 433, 80px picture, content centred) ---------- */
+.sr-done {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 433px;
+}
+
+.sr-done__body {
+    padding: 0;
+}
+
+.sr-done__icon {
+    width: 80px;
+    height: 80px;
+}
+
+.sr-done__title {
+    max-width: 300px;
+    margin-top: 19px;
+}
+
+.sr-done__text {
+    max-width: 556px;
+    margin-top: 4px;
+    color: var(--cp-ink);
+}
+
+/* ---------- phone width ---------- */
+@media (max-width: 768px) {
+    .sr-head {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+            'title'
+            'intro'
+            'actions';
+        margin-bottom: 20px;
+    }
+
+    .sr-head__actions {
+        margin-top: 16px;
+    }
+
+    .sr-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .sr-filters {
+        flex-direction: column;
+        align-items: stretch;
+        margin-left: 0;
+    }
+
+    .sr-empty {
+        padding-top: 48px;
+    }
+
+    .sr-done {
+        min-height: 0;
+        padding-top: 48px;
+        padding-bottom: 40px;
+    }
+
+    .sr-submit {
+        width: 100%;
+    }
+}
+/* DLP: "Resolved" under a ticket waiting for the customer's confirmation */
+.sr-resolve {
+    margin-top: 8px;
+}
+
+.sr-resolve__hint {
+    display: block;
+    font-size: 12px;
+    color: #6b7280;
+    margin-bottom: 4px;
+}
+
+.sr-confirm__footer {
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+}
+
+/* DLP: defect photos on the form */
+.sr-photos {
+    display: block;
+    width: 100%;
+    font-size: 14px;
+}
+
+.sr-photos__hint {
+    margin: 4px 0 0 0;
+    font-size: 12px;
+    color: #6b7280;
+}
+
+.sr-photos__list {
+    margin: 6px 0 0 0;
+    padding-left: 18px;
+    font-size: 13px;
+}
+/* Ticket statuses in the mobile app's colours: New orange, Closed and Issue Closed green */
+.cp-badge.sr-badge_new {
+    background: #e5883d;
+}
+
+.cp-badge.sr-badge_closed {
+    background: #4ca154;
+}

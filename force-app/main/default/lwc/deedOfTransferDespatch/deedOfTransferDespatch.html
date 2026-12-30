@@ -1,0 +1,44 @@
+<template>
+    <template lwc:if={applies}>
+        <lightning-card title="Despatch of the Deed" icon-name="standard:email">
+            <lightning-button-icon slot="actions" icon-name="utility:refresh" alternative-text="Refresh"
+                title="Refresh" onclick={handleRefresh}></lightning-button-icon>
+            <div class="slds-p-horizontal_medium">
+                <div class="row">
+                    <span class="label">Status</span>
+                    <span class={pillClass}>{status}</span>
+                </div>
+                <template lwc:if={notYet}>
+                    <p class="text">The deed is emailed to the customer automatically the moment Legal confirms it.</p>
+                </template>
+                <template lwc:if={isSending}>
+                    <p class="text">Being attached and emailed now. Refresh in a moment.</p>
+                </template>
+                <template lwc:if={isSent}>
+                    <div class="row"><span class="label">Sent on</span><span class="value">{view.sentOn}</span></div>
+                    <div class="row"><span class="label">Sent to</span><span class="value">{view.sentTo}</span></div>
+                </template>
+                <template lwc:if={isFailed}>
+                    <div class="problem" role="alert">{view.sendProblem}</div>
+                </template>
+                <template lwc:if={hasDraft}>
+                    <div class="row">
+                        <span class="label">Deed</span>
+                        <span class="value">{view.draftLabel}</span>
+                    </div>
+                    <lightning-button class="slds-m-top_x-small" variant="base" label="Open the deed"
+                        icon-name="utility:preview" onclick={handleOpen}></lightning-button>
+                </template>
+                <template lwc:if={view.canRetry}>
+                    <div class="slds-m-top_small">
+                        <lightning-button variant="brand" label="Retry the send" icon-name="utility:send"
+                            onclick={handleRetry} disabled={retryDisabled}></lightning-button>
+                    </div>
+                </template>
+            </div>
+        </lightning-card>
+    </template>
+    <template lwc:if={error}>
+        <p class="slds-text-color_error slds-p-around_small">{error}</p>
+    </template>
+</template>

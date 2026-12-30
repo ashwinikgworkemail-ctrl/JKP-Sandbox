@@ -1,0 +1,128 @@
+<template>
+    <article class="dm-card">
+        <header class="dm-header">
+            <div class="dm-heading">
+                <span class="dm-heading-icon">
+                    <lightning-icon icon-name="utility:open_folder" size="x-small" variant="inverse"></lightning-icon>
+                </span>
+                <div>
+                    <h3 class="dm-title">{heading}</h3>
+                    <template lwc:if={hasItems}>
+                        <p class="dm-subtitle">{summaryText}</p>
+                    </template>
+                </div>
+            </div>
+            <template lwc:if={hasItems}>
+                <div class="chips" role="group" aria-label="Show">
+                    <template for:each={filters} for:item="f">
+                        <button key={f.value} type="button" class={f.cls} data-value={f.value}
+                                aria-pressed={f.pressed} onclick={handleFilter}>{f.label}</button>
+                    </template>
+                </div>
+            </template>
+        </header>
+
+        <template lwc:if={hasItems}>
+            <div class="bar bar_summary"><div class={progressClass} style={progressStyle}></div></div>
+        </template>
+
+        <template lwc:if={problem}>
+            <div class="dm-alert" role="alert">
+                <lightning-icon icon-name="utility:error" size="x-small" variant="error"></lightning-icon>
+                <span>{problem}</span>
+            </div>
+        </template>
+        <template lwc:if={disabledReason}>
+            <p class="dm-note">{disabledReason}</p>
+        </template>
+
+        <template lwc:if={hasItems}>
+            <ul class="dm-list">
+                <template for:each={rows} for:item="doc">
+                    <li key={doc.key} class={doc.rowClass}>
+                        <div class="doc-main">
+                            <button type="button" class="doc-toggle" data-name={doc.name}
+                                    aria-expanded={doc.ariaExpanded} onclick={handleToggle}>
+                                <lightning-icon icon-name="utility:chevronright" size="xx-small" class={doc.chevronClass}></lightning-icon>
+                                <span class="doc-icon">
+                                    <lightning-icon icon-name={doc.folderIcon} size="x-small"></lightning-icon>
+                                </span>
+                                <span class="doc-text">
+                                    <span class="doc-name" title={doc.name}>{doc.name}</span>
+                                    <template lwc:if={doc.tag}>
+                                        <span class={doc.tagClass}>{doc.tag}</span>
+                                    </template>
+                                </span>
+                                <template lwc:if={doc.hasLive}>
+                                    <span class="doc-count">{doc.countLabel}</span>
+                                </template>
+                            </button>
+                            <div class="doc-actions">
+                                <span class={doc.statusClass}>{doc.status}</span>
+                                <template lwc:if={doc.present}>
+                                    <span class="done-badge" title="Uploaded">
+                                        <lightning-icon icon-name="utility:check" size="xx-small" variant="inverse"></lightning-icon>
+                                    </span>
+                                </template>
+                                <button type="button" class={doc.uploadClass} data-name={doc.name}
+                                        disabled={doc.uploadDisabled} title={doc.uploadTitle} onclick={handleUploadClick}>
+                                    <lightning-icon icon-name="utility:upload" size="x-small"></lightning-icon>
+                                    <span>{doc.uploadLabel}</span>
+                                </button>
+                            </div>
+                        </div>
+                        <template lwc:if={doc.uploading}>
+                            <div class="doc-progress">
+                                <div class="bar"><div class="bar-fill" style={doc.progressStyle}></div></div>
+                                <p class="progress-text">{doc.progressText}</p>
+                            </div>
+                        </template>
+                        <template lwc:if={doc.expanded}>
+                            <div class="doc-files">
+                                <template lwc:if={doc.hasFiles}>
+                                    <ul>
+                                        <template for:each={doc.files} for:item="file">
+                                            <li key={file.id} class={file.itemClass}>
+                                                <lightning-icon icon-name="doctype:attachment" size="small"></lightning-icon>
+                                                <div class="file-text">
+                                                    <a href="#" data-id={file.id} onclick={handleOpenFile} class="file-name" title={file.name}>{file.name}</a>
+                                                    <template lwc:if={file.uploadedOn}>
+                                                        <lightning-formatted-date-time value={file.uploadedOn} year="numeric" month="short"
+                                                            day="2-digit" hour="2-digit" minute="2-digit" class="file-date"></lightning-formatted-date-time>
+                                                    </template>
+                                                    <template lwc:if={file.returnNote}>
+                                                        <span class="file-returned">{file.returnNote}</span>
+                                                    </template>
+                                                </div>
+                                                <a href="#" data-id={file.id} onclick={handleOpenFile} class="open-pill">
+                                                    Open
+                                                    <lightning-icon icon-name="utility:new_window" size="xx-small"></lightning-icon>
+                                                </a>
+                                            </li>
+                                        </template>
+                                    </ul>
+                                </template>
+                                <template lwc:else>
+                                    <p class="no-files">No Documents Uploaded</p>
+                                </template>
+                            </div>
+                        </template>
+                    </li>
+                </template>
+                <template lwc:if={showNoRows}>
+                    <li class="no-rows">{noRowsText}</li>
+                </template>
+            </ul>
+            <p class="dm-footnote">{footnote}</p>
+        </template>
+
+        <template lwc:if={uploadError}>
+            <div class="dm-alert dm-alert_bottom" role="alert">
+                <lightning-icon icon-name="utility:error" size="x-small" variant="error"></lightning-icon>
+                <span>{uploadError}</span>
+            </div>
+        </template>
+
+        <input class="file-input" type="file" multiple accept=".pdf,.jpg,.jpeg,.png" onchange={handleFilesSelected} />
+    </article>
+</template>

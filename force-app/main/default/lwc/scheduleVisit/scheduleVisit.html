@@ -1,0 +1,135 @@
+<template>
+    <c-jkp-action-shell heading={pageTitle} subtitle="Site visit for this customer">
+        <!-- ================= EXISTING VISITS ================= -->
+        <template if:true={showVisitList}>
+            <div class="modal-body">
+                <div class="visit-section">
+                    <h2 class="section-title"> Existing Visits</h2>
+                    <div class="table-wrapper">
+                        <table class="visit-table">
+                            <thead>
+                                <tr>
+                                    <th>Visit Name</th>
+                                    <th>Visit Date</th>
+                                    <th>Visit Time</th>
+                                    <th>Unit Type</th>
+                                    <th>Project</th>
+                                    <th>Status</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template for:each={visits}  for:item="visit">
+                                    <tr key={visit.Id}>
+                                        <td> <a href={visit.VisitUrl} target="_blank" class="visit-link">{visit.Name} </a> </td>
+                                        <td> {visit.Visit_Date__c}  </td>
+                                        <td> {visit.Visit_Time__c}  </td>
+                                        <td>  {visit.Requirement_Type__c}  </td>
+                                        <td>  {visit.ProjectName} </td>
+                                        <td> {visit.Status__c} </td>
+                                        <td>
+                                            <template if:true={visit.showActions}>
+                                                <template if:true={visit.isCancelling}>
+                                                    <div class="inline-cancellation-form">
+                                                        <lightning-textarea
+                                                            data-id="cancellation-remarks"
+                                                            label="Cancellation Reason"
+                                                            value={cancellationRemarks}
+                                                            onchange={handleCancellationRemarksChange}
+                                                            required>
+                                                        </lightning-textarea>
+                                                        <div class="cancellation-actions">
+                                                            <button class="action-btn" onclick={handleCancelCancellation} disabled={isSaving}>
+                                                                Back
+                                                            </button>
+                                                            <button class="action-btn cancellation-confirm-btn" onclick={handleConfirmCancellation} disabled={isSaving}>
+                                                                Confirm Cancellation
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </template>
+                                                <template if:false={visit.isCancelling}>
+                                                    <!-- <div class="action-buttons">
+                                                        <button class="action-btn completed-btn" data-id={visit.Id} onclick={handleCompleted}>Completed </button>
+                                                        <button class="action-btn cancelled-btn" data-id={visit.Id} onclick={handleCancelled}>Cancelled </button>
+                                                        <button class="action-btn reschedule-btn" data-id={visit.Id} onclick={handleReschedule}>Rescheduled </button>
+                                                    </div> -->
+                                                    
+                                                <div class="action-buttons">
+                                                    <lightning-button-menu
+                                                        alternative-text="Visit Actions"
+                                                        title="Visit Actions"
+                                                        icon-name="utility:down"
+                                                        icon-size="x-small"
+                                                        variant="border"
+                                                        menu-alignment="auto"
+                                                        data-id={visit.Id}
+                                                        onselect={handleVisitAction}>
+
+                                                        <lightning-menu-item
+                                                            value="Completed"
+                                                            label="Completed">
+                                                        </lightning-menu-item>
+
+                                                        <lightning-menu-item
+                                                            value="Cancelled"
+                                                            label="Cancelled">
+                                                        </lightning-menu-item>
+
+                                                        <lightning-menu-item
+                                                            value="Rescheduled"
+                                                            label="Rescheduled">
+                                                        </lightning-menu-item>
+
+                                                    </lightning-button-menu>
+                                                </div>
+
+                                                </template>
+                                            </template>
+                                            <template if:false={visit.showActions}>
+                                                <span class="no-action">—</span>
+                                            </template>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+
+                </div>
+            </div>
+                        <!-- PAGINATION -->
+            <template if:true={hasRecords}>
+                <div class="pagination-container">
+                    <c-custom-pagination-comp list={allVisits} onpagechanged={handlePageChanged}> </c-custom-pagination-comp>
+                </div>
+            </template>
+        </template>
+
+        <!-- ================= CREATE VISIT ================= -->
+        <template if:true={showCreateVisit}>
+            <div class="modal-body">
+                <div class="form-container">
+                    <lightning-record-picker label="Project" placeholder="Search Project..." object-api-name="Project__c" value={projectId} onchange={handleProjectChange} required></lightning-record-picker>
+                    <lightning-combobox label="Unit Type" value={requirementType} options={requirementTypeOptions} placeholder="Select an Option" onchange={handleRequirementTypeChange} required></lightning-combobox>
+                    <lightning-input type="date" label="Visit Date" value={visitDate} min={todayDate} onchange={handleVisitDateChange} required> </lightning-input>
+                    <lightning-input type="time" label="Visit Time" value={visitTime} min={minimumVisitTime} onchange={handleVisitTimeChange} required></lightning-input>
+                    <lightning-textarea label="Remarks" value={remarks} onchange={handleRemarksChange}> </lightning-textarea>
+            
+                </div>
+            </div>
+        </template>
+
+        <div slot="footer">
+            <lightning-button label="Cancel" onclick={handleCancel} class="slds-m-right_x-small"></lightning-button>
+            <template lwc:if={showVisitList}>
+                <lightning-button variant="brand" label="Schedule Visit" icon-name="utility:event" onclick={handleShowCreateVisit}
+                    class="btn-confirm"></lightning-button>
+            </template>
+            <template lwc:if={showCreateVisit}>
+                <lightning-button variant="brand" label={visitButtonLabel} icon-name="utility:check" onclick={handleCreateVisit}
+                    class="btn-confirm"></lightning-button>
+            </template>
+        </div>
+    </c-jkp-action-shell>
+</template>

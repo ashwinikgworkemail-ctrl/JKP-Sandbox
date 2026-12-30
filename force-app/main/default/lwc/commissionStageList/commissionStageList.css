@@ -1,0 +1,62 @@
+@import 'c/commissionStyles';
+
+/* Layout of the stage rows (the mock-up's .stages grid); colours and looks come from commissionStyles.
+   The allocation bar runs the full width of the card, and the rows under it are read as a small table:
+   the head names the columns, a hairline divides one payout from the next, and the columns are only as
+   wide as the value they hold, so the card is not half empty. */
+.stagelist { display: block; }
+.assistive { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* The bar is the first thing in the card and belongs to everything under it */
+.stagelist > .bar { margin-bottom: var(--gap-3); }
+.stagelist > .bar.thin { margin-bottom: var(--gap-2); }
+
+.stages { display: grid; grid-template-columns: 56px minmax(160px, var(--w-pick)) minmax(136px, 176px) 122px max-content; justify-content: start; column-gap: var(--gap-3); align-items: center; }
+.stages.short { grid-template-columns: 56px minmax(160px, var(--w-pick)) 122px max-content; }
+.stages .name { font-weight: 600; font-size: 14px; }
+.stages .label { align-self: end; white-space: nowrap; }
+.stages.head { padding-bottom: 5px; margin-bottom: 1px; border-bottom: 1px solid var(--line); }
+.stages.head .label { font-size: 11px; font-weight: 700; letter-spacing: 0.055em; text-transform: uppercase; color: var(--muted); }
+.stages .pct, .stages .par { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.stages .end { display: flex; align-items: center; gap: 2px; }
+.fld { min-width: 0; flex: 1 1 auto; }
+/* A percentage or a small number is the same width here as anywhere else on the screen */
+.fld.narrow { flex: none; width: var(--w-num); }
+.input.fixed { width: var(--w-num); }
+
+/* One payout per row, divided by a hairline */
+.stagerow { padding: 4px 0; }
+.stagerow + .stagerow { border-top: 1px solid var(--line-soft); }
+
+/* A field with an issue: red border on the Lightning input inside */
+.fld.haserror {
+    --slds-c-input-color-border: var(--red);
+    --slds-c-input-shadow: 0 0 0 2px rgba(186, 5, 23, 0.12);
+    --sds-c-input-color-border: var(--red);
+    --sds-c-input-shadow: 0 0 0 2px rgba(186, 5, 23, 0.12);
+}
+
+/* What is wrong sits under the row it belongs to, in line with the fields */
+.rowerrors { margin: 1px 0 1px 68px; }
+.splitissues { margin-top: 4px; }
+.bottom { display: flex; align-items: baseline; justify-content: space-between; gap: var(--gap-3); flex-wrap: wrap; margin-top: var(--gap-2); padding-top: var(--gap-2); border-top: 1px solid var(--line-soft); }
+.adds, .status { display: flex; align-items: center; gap: var(--gap-3); flex-wrap: wrap; }
+.status { justify-content: flex-end; }
+.ok-text { display: flex; align-items: center; gap: 6px; }
+.ico { flex: none; width: 14px; height: 14px; }
+
+button { font-family: inherit; cursor: pointer; }
+button[disabled] { cursor: default; opacity: 0.45; }
+button.link { background: none; border: 0; padding: 0; }
+button.link:hover { text-decoration: underline; }
+.btn.arrow { padding: 0 5px; }
+.btn.arrow svg { width: 12px; height: 12px; }
+button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* Narrow regions (a record page column, a phone): the row wraps instead of squeezing the inputs */
+@media (max-width: 720px) {
+    .stages, .stages.short { grid-template-columns: 56px minmax(0, 1fr); row-gap: 6px; }
+    .stages .par, .stages .pct, .stages .end { grid-column: 2; }
+    .stages.head { display: none; }
+    .rowerrors { margin-left: 0; }
+}

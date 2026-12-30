@@ -1,0 +1,21 @@
+<aura:component controller="DynamicTaskHelper" implements="lightning:isUrlAddressable" access="global">
+    <aura:attribute name="recordId" type="String" />
+    <aura:attribute name="taskId" type="String" />
+    <aura:attribute name="errorMessage" type="String" />
+    <aura:handler name="init" value="{!this}" action="{!c.init}" />
+    <aura:handler name="change" value="{!v.pageReference}" action="{!c.init}" />
+
+    <aura:if isTrue="{!not(empty(v.errorMessage))}">
+        <div class="slds-notify slds-notify_alert slds-alert_error" role="alert">
+            {!v.errorMessage}
+        </div>
+    </aura:if>
+
+    <aura:if isTrue="{!not(empty(v.recordId))}">
+        <c:checklistForm
+            aura:id="checklistForm"
+            recordId="{!v.recordId}"
+            taskId="{!v.taskId}"
+            onclosetask="{!c.handleTaskComplete}" />
+    </aura:if>
+</aura:component>

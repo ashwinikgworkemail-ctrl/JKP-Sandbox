@@ -1,0 +1,73 @@
+<template>
+    <template lwc:if={embedded}>
+        <div class="form-section">
+            <template lwc:if={loading}>
+                <lightning-spinner alternative-text="Loading" size="small"></lightning-spinner>
+            </template>
+            <template lwc:else>
+                <template lwc:if={errorMessage}>
+                    <p class="slds-text-color_error">{errorMessage}</p>
+                </template>
+                <p class="slds-m-bottom_small">{intro}</p>
+                <div class="slds-grid slds-gutters slds-wrap">
+                    <div class="slds-col slds-size_1-of-2">
+                        <lightning-input type="datetime" label="Starts" required value={startAt} onchange={handleStart}></lightning-input>
+                    </div>
+                    <div class="slds-col slds-size_1-of-2">
+                        <lightning-input type="datetime" label="Ends" required value={endAt} onchange={handleEnd}></lightning-input>
+                    </div>
+                    <div class="slds-col slds-size_1-of-1 slds-m-top_x-small">
+                        <lightning-input label="Venue" required max-length="255" value={venue} onchange={handleVenue}></lightning-input>
+                    </div>
+                    <div class="slds-col slds-size_1-of-1 slds-m-top_x-small">
+                        <lightning-textarea label="Notes for the invitees" value={notes} onchange={handleNotes}></lightning-textarea>
+                    </div>
+                </div>
+                <div class="slds-m-top_small">
+                    <div class="slds-text-title_bold slds-m-bottom_xx-small">Invitees</div>
+                    <ul class="slds-list_dotted">
+                        <template for:each={invitees} for:item="i">
+                            <li key={i.key}>{i.role}: {i.name}</li>
+                        </template>
+                    </ul>
+                </div>
+            </template>
+        </div>
+    </template>
+    <template lwc:else>
+        <c-jkp-action-shell heading={heading} subtitle="SPA Signing" busy={busy}>
+            <template lwc:if={errorMessage}>
+                <p class="slds-text-color_error slds-p-around_small">{errorMessage}</p>
+            </template>
+            <div class="slds-p-around_small">
+                <p class="slds-m-bottom_small">{intro}</p>
+                <div class="slds-grid slds-gutters slds-wrap">
+                    <div class="slds-col slds-size_1-of-2">
+                        <lightning-input type="datetime" label="Starts" required value={startAt} onchange={handleStart}></lightning-input>
+                    </div>
+                    <div class="slds-col slds-size_1-of-2">
+                        <lightning-input type="datetime" label="Ends" required value={endAt} onchange={handleEnd}></lightning-input>
+                    </div>
+                    <div class="slds-col slds-size_1-of-1 slds-m-top_x-small">
+                        <lightning-input label="Venue" required max-length="255" value={venue} onchange={handleVenue}></lightning-input>
+                    </div>
+                    <div class="slds-col slds-size_1-of-1 slds-m-top_x-small">
+                        <lightning-textarea label="Notes for the invitees" value={notes} onchange={handleNotes}></lightning-textarea>
+                    </div>
+                </div>
+                <div class="slds-m-top_small">
+                    <div class="slds-text-title_bold slds-m-bottom_xx-small">Invitees</div>
+                    <ul class="slds-list_dotted">
+                        <template for:each={invitees} for:item="i">
+                            <li key={i.key}>{i.role}: {i.name}</li>
+                        </template>
+                    </ul>
+                </div>
+            </div>
+            <div slot="footer">
+                <lightning-button label="Cancel" onclick={handleCancel} class="slds-m-right_x-small"></lightning-button>
+                <lightning-button variant="brand" label="Save" icon-name="utility:event" onclick={handleSave} disabled={busy}></lightning-button>
+            </div>
+        </c-jkp-action-shell>
+    </template>
+</template>

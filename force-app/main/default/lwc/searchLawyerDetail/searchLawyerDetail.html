@@ -1,0 +1,113 @@
+<template>
+    <div class="form-section">
+        <div class="section-title-row">
+            <div class="section-heading">
+                <lightning-icon icon-name="standard:contact" size="small"></lightning-icon>
+                <span>{cardTitle}</span>
+            </div>
+        </div>
+        <div>
+
+            <!-- Search -->
+            <div class="search-container">
+                <lightning-input
+                    type="search"
+                    label="Search Lawyer"
+                    placeholder="Enter lawyer name..."
+                    value={searchKey}
+                    onchange={handleSearch}>
+                </lightning-input>
+
+                <template if:true={isLoading}>
+                    <lightning-spinner alternative-text="Searching..." size="small"></lightning-spinner>
+                </template>
+
+                <template if:true={showResults}>
+                    <ul class="search-results" role="listbox">
+                        <template if:true={lawyerList.length}>
+                            <template for:each={lawyerList} for:item="lawyer">
+                                <li key={lawyer.Id} class="lawyer-item" role="option"
+                                    data-id={lawyer.Id} onclick={handleSelect}>
+                                    <lightning-icon icon-name="standard:contact" size="small"></lightning-icon>
+                                    <div class="lawyer-text">
+                                        <span class="lawyer-name">{lawyer.Name__c}</span>
+                                        <span class="lawyer-code">{lawyer.Code_No__c}</span>
+                                    </div>
+                                </li>
+                            </template>
+                        </template>
+                        <template if:false={lawyerList.length}>
+                            <li class="no-results">No lawyers found.</li>
+                        </template>
+                    </ul>
+                </template>
+            </div>
+
+            <!-- Selected lawyer -->
+            <template if:true={showDetails}>
+                <div class="details-box">
+
+                    <div class="details-header">
+                        <h3 class="details-title">Selected Lawyer Details</h3>
+                        <lightning-button-icon
+                            icon-name="utility:close"
+                            variant="bare"
+                            alternative-text="Clear"
+                            onclick={handleClear}>
+                        </lightning-button-icon>
+                    </div>
+
+                    <div class="details-grid">
+                        <div class="field">
+                            <lightning-input label="Lawyer Name" value={selectedLawyer.Name__c} disabled></lightning-input>
+                        </div>
+                        <div class="field">
+                            <lightning-input label="Code No" value={selectedLawyer.Code_No__c} disabled></lightning-input>
+                        </div>
+                        <div class="field">
+                            <lightning-input label="Attorney And Notary Number"
+                                value={selectedLawyer.Attorney_And_Notary_Number__c} disabled></lightning-input>
+                        </div>
+
+                        <!-- Editable -->
+                        <div class="field field-editable">
+                            <lightning-input
+                                label="Deed Number"
+                                value={deedNumber}
+                                field-level-help="Saved to the lawyer record when the document is generated."
+                                required
+                                onchange={handleDeedChange}>
+                            </lightning-input>
+                        </div>
+
+                        <div class="field">
+                            <lightning-input label="Judicial Province"
+                                value={selectedLawyer.Judicial_Province__c} disabled></lightning-input>
+                        </div>
+                        <div class="field">
+                            <lightning-input label="Judicial Zone Of Notary"
+                                value={selectedLawyer.Judicial_Zone_Of_Notary__c} disabled></lightning-input>
+                        </div>
+                        <div class="field field-full">
+                            <lightning-input label="Duplicate Sent To"
+                                value={selectedLawyer.Duplicate_Sent_To__c} disabled></lightning-input>
+                        </div>
+                    </div>
+
+                    <template if:true={showPreviewButton}>
+                        <div class="details-footer">
+                            <lightning-button
+                                label={previewButtonLabel}
+                                variant="brand"
+                                icon-name="utility:preview"
+                                onclick={handlePreview}>
+                            </lightning-button>
+                        </div>
+                    </template>
+
+                </div>
+            </template>
+
+        </div>
+    </div>
+</template>

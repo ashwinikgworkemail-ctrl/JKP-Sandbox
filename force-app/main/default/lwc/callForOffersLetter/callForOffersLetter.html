@@ -1,0 +1,48 @@
+<template>
+    <c-jkp-action-shell heading="Offer Letter" subtitle="Call for Offers: preview, issue and send (SW 11)">
+    <div class="preview-wrapper">
+        <template if:true={hasBlockers}>
+            <div class="slds-p-around_medium">
+                <p class="slds-text-heading_small slds-m-bottom_x-small">The offer letter cannot be generated yet:</p>
+                <ul class="slds-list_dotted slds-text-color_error">
+                    <template for:each={blockers} for:item="b">
+                        <li key={b}>{b}</li>
+                    </template>
+                </ul>
+            </div>
+        </template>
+
+        <template if:true={alreadyIssued}>
+            <div class="slds-p-around_medium">
+                <p class="slds-text-heading_small slds-m-bottom_small">The offer letter was issued on
+                    <lightning-formatted-date-time value={issuedOn}></lightning-formatted-date-time>.</p>
+                <p>Cost sheet: {costSheetName}</p>
+                <p>Deposit due: <lightning-formatted-date-time value={depositDueDate}></lightning-formatted-date-time></p>
+                <p>Collection account: {accountLabel}</p>
+                <p class="slds-m-top_small">It is issued once, for the finalised cost sheet, and is in this booking's files.</p>
+            </div>
+        </template>
+
+        <template if:true={isLoading}>
+            <div class="loading-container">
+                <lightning-spinner alternative-text="Generating document" size="medium"></lightning-spinner>
+                <p class="loading-text">{loadingMessage}</p>
+            </div>
+        </template>
+
+        <template if:true={pdfUrl}>
+            <iframe class="pdf-frame" src={pdfUrl} title="Document PDF Preview"></iframe>
+        </template>
+
+        <template if:true={errorMessage}>
+            <div class="slds-text-color_error slds-p-around_medium">{errorMessage}</div>
+        </template>
+    </div>
+
+    <div slot="footer">
+        <lightning-button label="Close" variant="neutral" onclick={handleCancel} class="slds-m-right_x-small"></lightning-button>
+        <lightning-button label="Send to Customer" variant="brand" icon-name="utility:email"
+            onclick={handleSendToCustomer} disabled={isSendDisabled} class="btn-confirm"></lightning-button>
+    </div>
+    </c-jkp-action-shell>
+</template>

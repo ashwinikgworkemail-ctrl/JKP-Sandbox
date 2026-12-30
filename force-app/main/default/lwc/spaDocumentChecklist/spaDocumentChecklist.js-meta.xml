@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>64.0</apiVersion>
+    <isExposed>false</isExposed>
+    <masterLabel>SPA Document Checklist</masterLabel>
+    <description>One applicant's SPA document checklist (SW 18/19), drawn like the SharePoint Document Manager: what is uploaded, what is still to come, and an Upload button per document. Used by the Booking Form.</description>
+</LightningComponentBundle>

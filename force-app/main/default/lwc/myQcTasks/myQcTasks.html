@@ -1,0 +1,50 @@
+<template>
+    <lightning-card title={cardTitle} icon-name="standard:task">
+
+        <span slot="actions" class="slds-text-body_small count-label">{countLabel}</span>
+        <lightning-button-icon
+            slot="actions"
+            icon-name="utility:refresh"
+            variant="border-filled"
+            alternative-text="Refresh"
+            title="Refresh"
+            onclick={handleRefresh}>
+        </lightning-button-icon>
+
+        <div class="slds-is-relative card-body">
+
+            <template lwc:if={isLoading}>
+                <lightning-spinner alternative-text="Loading your tasks" size="small"></lightning-spinner>
+            </template>
+
+            <template lwc:if={errorMessage}>
+                <p class="task-error">{errorMessage}</p>
+            </template>
+
+            <template lwc:if={hasTasks}>
+                <ul class="task-list">
+                    <template for:each={visibleTasks} for:item="task">
+                        <li key={task.taskId} class={task.rowClass}
+                            data-id={task.taskId} onclick={handleOpen}>
+                            <div class="task-main">
+                                <span class="task-subject">{task.subject}</span>
+                                <span class={task.dueClass}>{task.dueLabel}</span>
+                            </div>
+                            <div class="task-meta">
+                                <span class="task-status">{task.status}</span>
+                                <template lwc:if={task.hasNextAction}>
+                                    <span class="task-flag">Next Action</span>
+                                </template>
+                            </div>
+                        </li>
+                    </template>
+                </ul>
+            </template>
+
+            <template lwc:if={showEmpty}>
+                <p class="task-empty">{emptyMessage}</p>
+            </template>
+
+        </div>
+    </lightning-card>
+</template>

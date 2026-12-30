@@ -1,0 +1,47 @@
+<template>
+    <lightning-card title="DLP SLA" icon-name="standard:service_contract">
+        <div class="slds-p-horizontal_medium">
+            <template lwc:if={error}>
+                <p class="slds-text-color_error">{error}</p>
+            </template>
+            <template lwc:if={isDlp}>
+                <ol class="steps">
+                    <template for:each={steps} for:item="st">
+                        <li key={st.key} class={st.cls}><span class="mark">{st.mark}</span>{st.text}</li>
+                    </template>
+                </ol>
+                <template lwc:if={notTriaged}>
+                    <div class="clock">Waiting for triage by the DLP Manager. The SLA clock starts when the severity
+                        and team are set.</div>
+                </template>
+                <template lwc:else>
+                    <div class="grid">
+                        <div><span class="label">Severity</span><span class="value">{view.severity}</span></div>
+                        <div><span class="label">Team</span><span class="value">{view.team}</span></div>
+                        <div><span class="label">Clock started</span><span class="value">{view.slaStart}</span></div>
+                        <div><span class="label">Resolve by</span><span class="value">{view.targetBy}</span></div>
+                        <div><span class="label">Escalations</span><span class="value">{view.escalations}</span></div>
+                        <div><span class="label">SLA</span><span class="value">{outcome}</span></div>
+                    </div>
+                    <div class={clockClass}>{view.targetWindow}. {view.clockLine}</div>
+                </template>
+                <template lwc:if={closure}>
+                    <div class="clock clock_good">{closure}. {view.confirmationReference}</div>
+                </template>
+                <template lwc:if={hasTimeline}>
+                    <div class="label slds-m-top_small">Timeline</div>
+                    <ul class="timeline">
+                        <template for:each={timeline} for:item="e">
+                            <li key={e.key}>
+                                <span class="when">{e.whenText}</span>
+                                <span class="kind">{e.kind}</span>
+                                <span class="who">{e.who}</span>
+                                <span class="text">{e.text}</span>
+                            </li>
+                        </template>
+                    </ul>
+                </template>
+            </template>
+        </div>
+    </lightning-card>
+</template>
